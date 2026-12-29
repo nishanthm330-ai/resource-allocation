@@ -86,7 +86,7 @@
   var keys = {};
 
   var depot = { x: 480, y: 205, r: 46, stock: { energy: 0, water: 0, food: 0 } };
-  var drone = { x: 480, y: 268, r: 15, speed: 225, maxCargo: 3, cargo: [], target: null };
+  var drone = { x: 480, y: 460, r: 15, speed: 230, vx: 0, vy: 0, tilt: 0, maxCargo: 3, cargo: [], target: null };
   var stations = [];
   var blockers = [];
   var timeLeft = 0;
@@ -153,7 +153,10 @@
     }
 
     drone.x = depot.x;
-    drone.y = depot.y - 68;
+    drone.y = depot.y;
+    drone.vx = 0;
+    drone.vy = 0;
+    drone.tilt = 0;
     drone.cargo = [];
     drone.target = null;
 
@@ -434,7 +437,7 @@
       }
     }
 
-    // Drone movement (keyboard overrides click target)
+    // Smooth drone movement up to 230 px/s (keyboard overrides click target)
     var mx = 0;
     var my = 0;
     if (keys["arrowleft"] || keys["a"]) mx -= 1;
@@ -442,27 +445,43 @@
     if (keys["arrowup"] || keys["w"]) my -= 1;
     if (keys["arrowdown"] || keys["s"]) my += 1;
 
+    var targetVx = 0;
+    var targetVy = 0;
     if (mx !== 0 || my !== 0) {
       drone.target = null;
       var len = Math.sqrt(mx * mx + my * my);
-      drone.x += (mx / len) * drone.speed * dt;
-      drone.y += (my / len) * drone.speed * dt;
+      targetVx = (mx / len) * drone.speed;
+      targetVy = (my / len) * drone.speed;
     } else if (drone.target) {
       var tx = drone.target.x - drone.x;
       var ty = drone.target.y - drone.y;
       var dist = Math.sqrt(tx * tx + ty * ty);
       if (dist > 6) {
-        var step = Math.min(dist, drone.speed * dt);
-        drone.x += (tx / dist) * step;
-        drone.y += (ty / dist) * step;
+        var desiredSpeed = Math.min(drone.speed, dist * 4);
+        targetVx = (tx / dist) * desiredSpeed;
+        targetVy = (ty / dist) * desiredSpeed;
       } else {
         drone.target = null;
       }
     }
 
-    // Arena bounds (top 60px reserved for HUD)
-    drone.x = Math.max(drone.r + 10, Math.min(W - drone.r - 10, drone.x));
-    drone.y = Math.max(HUD_HEIGHT + drone.r + 6, Math.min(H - drone.r - 10, drone.y));
+    var accel = 10;
+    var blend = Math.min(1, accel * dt);
+    drone.vx += (targetVx - drone.vx) * blend;
+    drone.vy += (targetVy - drone.vy) * blend;
+
+    drone.x += drone.vx * dt;
+    drone.y += drone.vy * dt;
+
+    // Small tilt proportional to horizontal velocity
+    var targetTilt = (drone.vx / drone.speed) * 0.24;
+    drone.tilt += (targetTilt - drone.tilt) * Math.min(1, 12 * dt);
+
+    // Keep inside play area (top 60px reserved for HUD)
+    if (drone.x < drone.r + 10) { drone.x = drone.r + 10; drone.vx = 0; }
+    if (drone.x > W - drone.r - 10) { drone.x = W - drone.r - 10; drone.vx = 0; }
+    if (drone.y < HUD_HEIGHT + drone.r + 6) { drone.y = HUD_HEIGHT + drone.r + 6; drone.vy = 0; }
+    if (drone.y > H - drone.r - 10) { drone.y = H - drone.r - 10; drone.vy = 0; }
 
     // Blocker collisions (Level 2)
     for (var b = 0; b < blockers.length; b++) {
@@ -797,6 +816,15 @@
 
     ctx.save();
     ctx.translate(drone.x, drone.y);
+
+    // Ground shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
+    ctx.beginPath();
+    ctx.ellipse(4, 15, drone.r + 5, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Small tilt when moving
+    ctx.rotate(drone.tilt);
 
     // Thruster glow
     ctx.fillStyle = "rgba(126, 168, 255, 0.25)";
