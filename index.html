@@ -10,6 +10,29 @@
   <main class="game-shell">
     <canvas id="gameCanvas" width="960" height="540" aria-label="Resource Allocation 2D Game"></canvas>
   </main>
+
+  <div id="touchControls" class="touch-controls" aria-label="Touch Controls">
+    <div id="joystickBase" class="joystick-base">
+      <div id="joystickKnob" class="joystick-knob"></div>
+    </div>
+    <div class="touch-actions">
+      <button id="btnEnergy" class="touch-btn energy" type="button">1 E</button>
+      <button id="btnWater" class="touch-btn water" type="button">2 W</button>
+      <button id="btnFood" class="touch-btn food" type="button">3 F</button>
+      <button id="btnReturn" class="touch-btn" type="button">Q RET</button>
+      <button id="btnFinish" class="touch-btn" type="button">F END</button>
+      <button id="btnPause" class="touch-btn" type="button">P PAUSE</button>
+    </div>
+  </div>
+
+  <div id="rotateOverlay" class="rotate-overlay" role="alert">
+    <div class="rotate-card">
+      <div class="rotate-icon">↻</div>
+      <h2>Rotate Your Device</h2>
+      <p>Please switch to landscape mode to play Resource Allocation.</p>
+    </div>
+  </div>
+
   <script src="game.js"></script>
 </body>
 </html>

@@ -168,6 +168,7 @@
   var elapsed = 0;
   var hoverPos = { x: -1, y: -1 };
   var keys = {};
+  var touchVec = { x: 0, y: 0 };
 
   var depot = { x: 480, y: 205, r: 46, stock: { energy: 0, water: 0, food: 0 } };
   var drone = { x: 480, y: 460, r: 15, speed: 230, vx: 0, vy: 0, tilt: 0, maxCargo: 3, cargo: [], target: null };
@@ -830,13 +831,17 @@
       }
     }
 
-    // Smooth drone movement up to 230 px/s (keyboard overrides click target)
+    // Smooth drone movement up to 230 px/s (keyboard or touch joystick overrides click target)
     var mx = 0;
     var my = 0;
     if (keys["arrowleft"] || keys["a"]) mx -= 1;
     if (keys["arrowright"] || keys["d"]) mx += 1;
     if (keys["arrowup"] || keys["w"]) my -= 1;
     if (keys["arrowdown"] || keys["s"]) my += 1;
+    if (Math.abs(touchVec.x) > 0.08 || Math.abs(touchVec.y) > 0.08) {
+      mx = touchVec.x;
+      my = touchVec.y;
+    }
 
     var targetVx = 0;
     var targetVy = 0;
@@ -1861,8 +1866,154 @@
 
     update(dt);
     render();
-    window.requestAnimationFrame(loop);
+    // Touch controls binding (joystick + crate/action buttons)
+  (function bindTouchControls() {
+    var base = document.getElementById("joystickBase");
+    var knob = document.getElementById("joystickKnob");
+    var activeTouchId = null;
+
+    function updateStick(clientX, clientY) {
+      if (!base || !knob) return;
+      var r = base.getBoundingClientRect();
+      var cx = r.left + r.width / 2;
+      var cy = r.top + r.height / 2;
+      var dx = clientX - cx;
+      var dy = clientY - cy;
+      var maxDist = r.width / 2 - 22;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > maxDist) {
+        dx = (dx / dist) * maxDist;
+        dy = (dy / dist) * maxDist;
+      }
+      knob.style.transform = "translate(" + dx + "px, " + dy + "px)";
+      touchVec.x = dx / maxDist;
+      touchVec.y = dy / maxDist;
+    }
+
+    function resetStick() {
+      activeTouchId = null;
+      touchVec.x = 0;
+      touchVec.y = 0;
+      if (knob) knob.style.transform = "translate(0px, 0px)";
+    }
+
+    if (base) {
+      base.addEventListener("touchstart", function (e) {
+        e.preventDefault();
+        if (e.changedTouches.length > 0) {
+          activeTouchId = e.changedTouches[0].identifier;
+          updateStick(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+        }
+      }, { passive: false });
+      base.addEventListener("touchmove", function (e) {
+        e.preventDefault();
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === activeTouchId) {
+            updateStick(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+            break;
+          }
+        }
+      }, { passive: false });
+      base.addEventListener("touchend", resetStick);
+      base.addEventListener("touchcancel", resetStick);
+    }
+
+    function bindBtn(id, handler) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("touchstart", function (e) {
+        e.preventDefault();
+        handler();
+      }, { passive: false });
+      el.addEventListener("click", handler);
+    }
+
+    bindBtn("btnEnergy", function () { handleResourceKey("energy"); });
+    bindBtn("btnWater", function () { handleResourceKey("water"); });
+    bindBtn("btnFood", function () { handleResourceKey("food"); });
+    bindBtn("btnReturn", function () { returnCargo(); });
+    bindBtn("btnFinish", function () { finishLevel(); });
+    bindBtn("btnPause", function () {
+      if (gameState === STATE.PLAYING) gameState = STATE.PAUSED;
+      else if (gameState === STATE.PAUSED) gameState = STATE.PLAYING;
+    });
+  })();
+
+  window.requestAnimationFrame(loop);
   }
+
+  // Touch controls binding (joystick + crate/action buttons)
+  (function bindTouchControls() {
+    var base = document.getElementById("joystickBase");
+    var knob = document.getElementById("joystickKnob");
+    var activeTouchId = null;
+
+    function updateStick(clientX, clientY) {
+      if (!base || !knob) return;
+      var r = base.getBoundingClientRect();
+      var cx = r.left + r.width / 2;
+      var cy = r.top + r.height / 2;
+      var dx = clientX - cx;
+      var dy = clientY - cy;
+      var maxDist = r.width / 2 - 22;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > maxDist) {
+        dx = (dx / dist) * maxDist;
+        dy = (dy / dist) * maxDist;
+      }
+      knob.style.transform = "translate(" + dx + "px, " + dy + "px)";
+      touchVec.x = dx / maxDist;
+      touchVec.y = dy / maxDist;
+    }
+
+    function resetStick() {
+      activeTouchId = null;
+      touchVec.x = 0;
+      touchVec.y = 0;
+      if (knob) knob.style.transform = "translate(0px, 0px)";
+    }
+
+    if (base) {
+      base.addEventListener("touchstart", function (e) {
+        e.preventDefault();
+        if (e.changedTouches.length > 0) {
+          activeTouchId = e.changedTouches[0].identifier;
+          updateStick(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+        }
+      }, { passive: false });
+      base.addEventListener("touchmove", function (e) {
+        e.preventDefault();
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === activeTouchId) {
+            updateStick(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+            break;
+          }
+        }
+      }, { passive: false });
+      base.addEventListener("touchend", resetStick);
+      base.addEventListener("touchcancel", resetStick);
+    }
+
+    function bindBtn(id, handler) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("touchstart", function (e) {
+        e.preventDefault();
+        handler();
+      }, { passive: false });
+      el.addEventListener("click", handler);
+    }
+
+    bindBtn("btnEnergy", function () { handleResourceKey("energy"); });
+    bindBtn("btnWater", function () { handleResourceKey("water"); });
+    bindBtn("btnFood", function () { handleResourceKey("food"); });
+    bindBtn("btnReturn", function () { returnCargo(); });
+    bindBtn("btnFinish", function () { finishLevel(); });
+    bindBtn("btnPause", function () {
+      if (gameState === STATE.PLAYING) gameState = STATE.PAUSED;
+      else if (gameState === STATE.PAUSED) gameState = STATE.PLAYING;
+    });
+  })();
 
   window.requestAnimationFrame(loop);
 })();
