@@ -667,10 +667,31 @@
     }
   });
 
+  function unlockAudio() {
+    if (!audioCtx) {
+      var AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtor) audioCtx = new AudioCtor();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      try { audioCtx.resume(); } catch (e) {}
+    }
+  }
+
+  window.addEventListener("pointerdown", unlockAudio, { once: true });
+  window.addEventListener("touchstart", unlockAudio, { once: true, passive: true });
+  window.addEventListener("keydown", unlockAudio, { once: true });
+
   window.addEventListener("keydown", function (evt) {
     var k = evt.key.toLowerCase();
     if (k === "arrowup" || k === "arrowdown" || k === "arrowleft" || k === "arrowright" || k === " ") {
       evt.preventDefault();
+    }
+
+    if (k === "m") {
+      soundEnabled = !soundEnabled;
+      if (soundEnabled) { unlockAudio(); playSound("click"); }
+      showPopup("SOUND: " + (soundEnabled ? "ON" : "MUTED"), soundEnabled ? COLORS.energy : COLORS.muted, 1.5);
+      return;
     }
 
     keys[k] = true;
