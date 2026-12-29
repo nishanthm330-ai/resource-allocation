@@ -127,36 +127,36 @@
       timed: true,
       timeLimit: 90,
       depot: { name: "DEPOT", x: 480, y: 460, padW: PAD_W, padH: PAD_H },
-      depotStock: { energy: 7, water: 6, food: 5 },
+      depotStock: { energy: 8, water: 8, food: 6 },
       stations: [
         {
           id: "hospital", kind: "hospital", name: "HOSPITAL",
-          x: 155, y: 155, padW: PAD_W, padH: PAD_H, r: 36,
-          min: { energy: 2, water: 1, food: 1 },
-          max: { energy: 3, water: 3, food: 2 }
-        },
-        {
-          id: "factory", kind: "factory", name: "FACTORY",
-          x: 155, y: 355, padW: PAD_W, padH: PAD_H, r: 36,
-          min: { energy: 2, water: 1, food: 1 },
-          max: { energy: 4, water: 2, food: 2 }
+          x: 130, y: 170, padW: PAD_W, padH: PAD_H, r: 36,
+          min: { energy: 2, water: 2, food: 1 },
+          max: { energy: 3, water: 4, food: 2 }
         },
         {
           id: "farm", kind: "farm", name: "FARM",
-          x: 805, y: 155, padW: PAD_W, padH: PAD_H, r: 36,
+          x: 365, y: 150, padW: PAD_W, padH: PAD_H, r: 36,
           min: { energy: 1, water: 2, food: 0 },
           max: { energy: 2, water: 4, food: 1 }
         },
         {
+          id: "factory", kind: "factory", name: "FACTORY",
+          x: 595, y: 150, padW: PAD_W, padH: PAD_H, r: 36,
+          min: { energy: 2, water: 1, food: 1 },
+          max: { energy: 4, water: 2, food: 2 }
+        },
+        {
           id: "shelter", kind: "shelter", name: "SHELTER",
-          x: 805, y: 355, padW: PAD_W, padH: PAD_H, r: 36,
+          x: 830, y: 170, padW: PAD_W, padH: PAD_H, r: 36,
           min: { energy: 1, water: 1, food: 2 },
-          max: { energy: 2, water: 2, food: 3 }
+          max: { energy: 2, water: 2, food: 4 }
         }
       ],
       blockers: [
-        { x: 295, y: 150, w: 34, h: 175 },
-        { x: 631, y: 150, w: 34, h: 175 }
+        { x: 245, y: 295, w: 140, h: 30 },
+        { x: 575, y: 295, w: 140, h: 30 }
       ]
     }
   ];
@@ -391,7 +391,7 @@
     if (gameState !== STATE.PLAYING) return;
     var def = LEVELS[currentLevelIndex];
     if (checkWinCondition()) {
-      if (def.timed) score += Math.floor(timeLeft * 10);
+      if (def.timed) score += Math.floor(timeLeft);
       var earnedStars = getStarsForScore(score);
       if (currentLevelIndex === 0) progress.level1Won = true;
       if (earnedStars > progress.stars[currentLevelIndex]) progress.stars[currentLevelIndex] = earnedStars;
@@ -430,10 +430,16 @@
     hospital: 50,
     factory: 40,
     farm: 30,
-    shelter: 30
+    shelter: 40
   };
 
-  function getStarsForScore(pts) {
+  function getStarsForScore(pts, levelIdx) {
+    var idx = typeof levelIdx === "number" ? levelIdx : currentLevelIndex;
+    if (idx === 1) {
+      if (pts >= 380) return 3;
+      if (pts >= 240) return 2;
+      return 1;
+    }
     if (pts >= 200) return 3;
     if (pts >= 180) return 2;
     return 1;
@@ -748,13 +754,24 @@
       }
     }
 
-    // Timer for Level 2
+    // Timer for Level 2: at zero, win only if all minimums are met
     if (def.timed) {
       timeLeft -= dt;
       if (timeLeft <= 0) {
         timeLeft = 0;
-        endReason = "Time ran out before all minimums were met.";
-        gameState = STATE.LOSE;
+        if (checkWinCondition()) {
+          var tStars = getStarsForScore(score);
+          if (tStars > progress.stars[currentLevelIndex]) progress.stars[currentLevelIndex] = tStars;
+          if (score > progress.bestScores[currentLevelIndex]) progress.bestScores[currentLevelIndex] = score;
+          saveProgress();
+          playSound("win");
+          endReason = "Time reached 0 — all station minimums met!";
+          gameState = STATE.WIN;
+        } else {
+          playSound("lose");
+          endReason = "Time ran out before all minimums were met.";
+          gameState = STATE.LOSE;
+        }
         return;
       }
     }
@@ -832,7 +849,7 @@
     }
 
     if (noCratesLeft() && checkWinCondition()) {
-      if (def.timed) score += Math.floor(timeLeft * 10);
+      if (def.timed) score += Math.floor(timeLeft);
       var autoStars = getStarsForScore(score);
       if (currentLevelIndex === 0) progress.level1Won = true;
       if (autoStars > progress.stars[currentLevelIndex]) progress.stars[currentLevelIndex] = autoStars;
@@ -1566,7 +1583,13 @@
       274
     );
     ctx.font = "11px 'Segoe UI', sans-serif";
-    ctx.fillText("Stars: Win = 1  •  180 pts = 2  •  200 pts = 3   |   Press R to restart", W / 2, 294);
+    ctx.fillText(
+      currentLevelIndex === 1
+        ? "Stars: Win = 1  •  240 pts = 2  •  380 pts = 3   |   Press R to restart"
+        : "Stars: Win = 1  •  180 pts = 2  •  200 pts = 3   |   Press R to restart",
+      W / 2,
+      294
+    );
 
     if (isWin && currentLevelIndex === 0) {
       drawButton(buttons.nextLevel, buttons.nextLevel.label, COLORS.food, 15);
