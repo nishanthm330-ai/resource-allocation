@@ -133,6 +133,7 @@
   var popupMessage = "";
   var popupColor = COLORS.depot;
   var popupTimer = 0;
+  var endReason = "";
   var activePad = null;
   var showHitboxes = false;
 
@@ -209,6 +210,7 @@
     score = 0;
     particles = [];
     floatingTexts = [];
+    endReason = "";
     levelHint = def.subtitle;
     hintTimer = 4.5;
     gameState = STATE.PLAYING;
@@ -289,13 +291,52 @@
     spawnText(depot.x, depot.y - 54, "RETURNED " + returned + " CRATE(S)", COLORS.depot);
   }
 
+  function getTotalRemainingCrates(type) {
+    var count = depot.stock[type];
+    for (var i = 0; i < drone.cargo.length; i++) {
+      if (drone.cargo[i] === type) count += 1;
+    }
+    return count;
+  }
+
+  function getMissingMinimum(type) {
+    var missing = 0;
+    for (var i = 0; i < stations.length; i++) {
+      var st = stations[i];
+      if (st.have[type] < st.min[type]) {
+        missing += st.min[type] - st.have[type];
+      }
+    }
+    return missing;
+  }
+
+  function checkUncoverableDeficit() {
+    var types = ["energy", "water", "food"];
+    for (var i = 0; i < types.length; i++) {
+      var t = types[i];
+      if (getTotalRemainingCrates(t) < getMissingMinimum(t)) {
+        return t;
+      }
+    }
+    return null;
+  }
+
+  function noCratesLeft() {
+    return depot.stock.energy === 0 &&
+      depot.stock.water === 0 &&
+      depot.stock.food === 0 &&
+      drone.cargo.length === 0;
+  }
+
   function finishLevel() {
     if (gameState !== STATE.PLAYING) return;
     var def = LEVELS[currentLevelIndex];
     if (checkWinCondition()) {
       if (def.timed) score += Math.floor(timeLeft * 10);
+      endReason = "All station minimums met!";
       gameState = STATE.WIN;
     } else {
+      endReason = "Finished early before all minimums were met.";
       gameState = STATE.LOSE;
     }
   }
@@ -506,7 +547,13 @@
       return;
     }
 
-    if (gameState === STATE.LOSE && (evt.key === "Enter" || evt.key === " " || k === "r")) {
+    if ((gameState === STATE.WIN || gameState === STATE.LOSE || gameState === STATE.PAUSED) && k === "r") {
+      evt.preventDefault();
+      loadLevel(currentLevelIndex);
+      return;
+    }
+
+    if (gameState === STATE.LOSE && (evt.key === "Enter" || evt.key === " ")) {
       evt.preventDefault();
       loadLevel(currentLevelIndex);
       return;
@@ -543,6 +590,7 @@
       timeLeft -= dt;
       if (timeLeft <= 0) {
         timeLeft = 0;
+        endReason = "Time ran out before all minimums were met.";
         gameState = STATE.LOSE;
         return;
       }
@@ -613,8 +661,16 @@
 
     checkDeliveries();
 
-    if (checkWinCondition()) {
+    var deficitType = checkUncoverableDeficit();
+    if (deficitType) {
+      endReason = "Remaining " + deficitType.toUpperCase() + " crates cannot cover missing minimums.";
+      gameState = STATE.LOSE;
+      return;
+    }
+
+    if (noCratesLeft() && checkWinCondition()) {
       if (def.timed) score += Math.floor(timeLeft * 10);
+      endReason = "All crates delivered and every minimum need is met!";
       gameState = STATE.WIN;
       return;
     }
@@ -1238,12 +1294,12 @@
     ctx.fillStyle = COLORS.muted;
     ctx.font = "14px 'Segoe UI', sans-serif";
     ctx.fillText(
-      isWin
-        ? "All stations reached their minimum survival need."
-        : "Not all stations reached their minimum before time ran out.",
+      endReason || (isWin ? "All stations reached their minimum survival need." : "Not all stations reached their minimum."),
       W / 2,
-      270
+      264
     );
+    ctx.font = "12px 'Segoe UI', sans-serif";
+    ctx.fillText("Press R to restart this level.", W / 2, 286);
 
     if (isWin && currentLevelIndex === 0) {
       drawButton(buttons.nextLevel, buttons.nextLevel.label, COLORS.food, 15);
