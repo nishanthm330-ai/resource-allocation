@@ -188,6 +188,7 @@
   var showHitboxes = false;
   var safetyTimer = 0;
   var shakeTimer = 0;
+  var fadeAlpha = 0.65;
   var urgentStationId = null;
   var urgentTimer = 0;
   var urgentTriggered = { t65: false, t35: false };
@@ -283,6 +284,7 @@
     endReason = "";
     safetyTimer = 0;
     shakeTimer = 0;
+    fadeAlpha = 0.65;
     urgentStationId = null;
     urgentTimer = 0;
     urgentTriggered = { t65: false, t35: false };
@@ -535,6 +537,7 @@
 
   function spawnBurst(x, y, color, count) {
     for (var i = 0; i < count; i++) {
+      if (particles.length >= 60) particles.shift();
       var ang = Math.random() * Math.PI * 2;
       var spd = 30 + Math.random() * 75;
       particles.push({
@@ -781,6 +784,7 @@
 
   function update(dt) {
     elapsed += dt;
+    if (fadeAlpha > 0) fadeAlpha = Math.max(0, fadeAlpha - dt * 2.4);
     if (gameState !== STATE.PLAYING) return;
 
     var def = LEVELS[currentLevelIndex];
@@ -1346,7 +1350,9 @@
     ctx.arc(0, 0, drone.r + 6, 0, Math.PI * 2);
     ctx.fill();
 
-    // Quadcopter arms & spinning rotors
+    // Quadcopter arms & speed-reactive spinning rotors with soft glow
+    var spdRatio = Math.min(1, Math.hypot(drone.vx, drone.vy) / drone.speed);
+    var rotorSpeed = 12 + spdRatio * 18;
     var rotorOffsets = [
       { x: -15, y: -15 },
       { x: 15, y: -15 },
@@ -1362,19 +1368,19 @@
       ctx.lineTo(ro.x, ro.y);
       ctx.stroke();
 
-      ctx.fillStyle = "rgba(126, 168, 255, 0.25)";
+      ctx.fillStyle = "rgba(126, 168, 255, " + (0.22 + spdRatio * 0.18) + ")";
       ctx.beginPath();
-      ctx.arc(ro.x, ro.y, 7, 0, Math.PI * 2);
+      ctx.arc(ro.x, ro.y, 7.5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.save();
       ctx.translate(ro.x, ro.y);
-      ctx.rotate(elapsed * 16 + r);
-      ctx.strokeStyle = "#cfe2ff";
-      ctx.lineWidth = 1.8;
+      ctx.rotate(elapsed * rotorSpeed + r);
+      ctx.strokeStyle = "#e6f2ff";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(-5, 0);
-      ctx.lineTo(5, 0);
+      ctx.moveTo(-5.5, 0);
+      ctx.lineTo(5.5, 0);
       ctx.stroke();
       ctx.restore();
     }
@@ -1878,6 +1884,11 @@
     if (gameState === STATE.PAUSED) drawPauseOverlay();
     else if (gameState === STATE.WIN) drawEndOverlay(true);
     else if (gameState === STATE.LOSE) drawEndOverlay(false);
+
+    if (fadeAlpha > 0) {
+      ctx.fillStyle = "rgba(8, 12, 20, " + fadeAlpha + ")";
+      ctx.fillRect(0, 0, W, H);
+    }
   }
 
   function loop(timestamp) {
