@@ -26,9 +26,9 @@ body {
 
 #gameCanvas {
   display: block;
-  width: min(100vw - 16px, calc((100vh - 16px) * 16 / 9));
+  width: min(100vw - 16px, calc((100vh - 16px) * 9 / 16));
   height: auto;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 9 / 16;
   border-radius: 10px;
   background: #0d1522;
   cursor: pointer;
@@ -109,35 +109,4 @@ body {
   filter: brightness(1.2);
 }
 
-/* Portrait rotate prompt */
-.rotate-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background: rgba(7, 11, 18, 0.96);
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 24px;
-}
-
-.rotate-card {
-  max-width: 300px;
-  padding: 28px 24px;
-  border-radius: 14px;
-  background: #122036;
-  border: 2px solid #7ea8ff;
-}
-
-.rotate-icon {
-  font-size: 48px;
-  color: #f7c948;
-  margin-bottom: 12px;
-}
-
-@media (orientation: portrait) and (max-width: 900px) {
-  .rotate-overlay {
-    display: flex;
-  }
-}
+/* Portrait mode is now native — no rotate prompt needed */

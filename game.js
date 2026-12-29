@@ -4,8 +4,8 @@
   var canvas = document.getElementById("gameCanvas");
   var ctx = canvas.getContext("2d");
 
-  var W = 960;
-  var H = 540;
+  var W = 540;
+  var H = 960;
 
   var STATE = {
     MENU: "menu",
@@ -101,24 +101,24 @@
       subtitle: "Untimed • Open Arena • Deliver minimums to all 3 stations",
       timed: false,
       timeLimit: 0,
-      depot: { name: "DEPOT", x: 480, y: 460, padW: PAD_W, padH: PAD_H },
+      depot: { name: "DEPOT", x: 270, y: 830, padW: PAD_W, padH: PAD_H },
       depotStock: { energy: 6, water: 6, food: 4 },
       stations: [
         {
           id: "hospital", kind: "hospital", name: "HOSPITAL",
-          x: 160, y: 170, padW: PAD_W, padH: PAD_H, r: 36,
+          x: 135, y: 205, padW: PAD_W, padH: PAD_H, r: 36,
           min: { energy: 2, water: 1, food: 1 },
           max: { energy: 3, water: 3, food: 1 }
         },
         {
           id: "farm", kind: "farm", name: "FARM",
-          x: 480, y: 150, padW: PAD_W, padH: PAD_H, r: 36,
+          x: 405, y: 205, padW: PAD_W, padH: PAD_H, r: 36,
           min: { energy: 1, water: 2, food: 0 },
           max: { energy: 2, water: 4, food: 1 }
         },
         {
           id: "factory", kind: "factory", name: "FACTORY",
-          x: 800, y: 170, padW: PAD_W, padH: PAD_H, r: 36,
+          x: 270, y: 390, padW: PAD_W, padH: PAD_H, r: 36,
           min: { energy: 2, water: 1, food: 1 },
           max: { energy: 4, water: 2, food: 2 }
         }
@@ -131,38 +131,38 @@
       subtitle: "90 Seconds • Navigate blockers • Balance limited stock",
       timed: true,
       timeLimit: 90,
-      depot: { name: "DEPOT", x: 480, y: 460, padW: PAD_W, padH: PAD_H },
+      depot: { name: "DEPOT", x: 270, y: 830, padW: PAD_W, padH: PAD_H },
       depotStock: { energy: 8, water: 8, food: 6 },
       stations: [
         {
           id: "hospital", kind: "hospital", name: "HOSPITAL",
-          x: 130, y: 170, padW: PAD_W, padH: PAD_H, r: 36,
+          x: 135, y: 195, padW: PAD_W, padH: PAD_H, r: 36,
           min: { energy: 2, water: 2, food: 1 },
           max: { energy: 3, water: 4, food: 2 }
         },
         {
           id: "farm", kind: "farm", name: "FARM",
-          x: 365, y: 150, padW: PAD_W, padH: PAD_H, r: 36,
+          x: 405, y: 195, padW: PAD_W, padH: PAD_H, r: 36,
           min: { energy: 1, water: 2, food: 0 },
           max: { energy: 2, water: 4, food: 1 }
         },
         {
           id: "factory", kind: "factory", name: "FACTORY",
-          x: 595, y: 150, padW: PAD_W, padH: PAD_H, r: 36,
+          x: 135, y: 375, padW: PAD_W, padH: PAD_H, r: 36,
           min: { energy: 2, water: 1, food: 1 },
           max: { energy: 4, water: 2, food: 2 }
         },
         {
           id: "shelter", kind: "shelter", name: "SHELTER",
-          x: 830, y: 170, padW: PAD_W, padH: PAD_H, r: 36,
+          x: 405, y: 375, padW: PAD_W, padH: PAD_H, r: 36,
           min: { energy: 1, water: 1, food: 2 },
           max: { energy: 2, water: 2, food: 4 }
         }
       ],
       blockers: [
-        { x: 140, y: 270, w: 96, h: 24, speed: 120, dir: 1 },
-        { x: 640, y: 325, w: 96, h: 24, speed: 160, dir: -1 },
-        { x: 360, y: 375, w: 96, h: 24, speed: 200, dir: 1 }
+        { x: 60, y: 495, w: 96, h: 24, speed: 120, dir: 1 },
+        { x: 340, y: 585, w: 96, h: 24, speed: 160, dir: -1 },
+        { x: 180, y: 675, w: 96, h: 24, speed: 200, dir: 1 }
       ]
     }
   ];
@@ -207,23 +207,23 @@
   }
 
   var buttons = {
-    menuPlay: { x: 370, y: 268, w: 220, h: 44, label: "PLAY" },
-    menuHow: { x: 370, y: 322, w: 220, h: 44, label: "HOW TO PLAY" },
-    menuSound: { x: 370, y: 376, w: 220, h: 44, label: "SOUND: ON" },
-    selectL1: { x: 185, y: 185, w: 260, h: 165 },
-    selectL2: { x: 515, y: 185, w: 260, h: 165 },
-    selectBack: { x: 380, y: 382, w: 200, h: 42, label: "BACK" },
-    howBack: { x: 380, y: 392, w: 200, h: 42, label: "BACK" },
-    resume: { x: 380, y: 230, w: 200, h: 44, label: "RESUME" },
-    restartPause: { x: 380, y: 286, w: 200, h: 44, label: "RESTART" },
-    menuPause: { x: 380, y: 342, w: 200, h: 44, label: "MAIN MENU" },
-    nextLevel: { x: 380, y: 300, w: 200, h: 46, label: "NEXT LEVEL" },
-    retry: { x: 380, y: 300, w: 200, h: 46, label: "RETRY LEVEL" },
-    toMenu: { x: 380, y: 358, w: 200, h: 42, label: "MAIN MENU" },
-    pauseHud: { x: 862, y: 12, w: 80, h: 32, label: "PAUSE" },
-    loadEnergy: { x: 540, y: 478, w: 120, h: 44 },
-    loadWater: { x: 672, y: 478, w: 120, h: 44 },
-    loadFood: { x: 804, y: 478, w: 120, h: 44 }
+    menuPlay: { x: 160, y: 440, w: 220, h: 48, label: "PLAY" },
+    menuHow: { x: 160, y: 504, w: 220, h: 48, label: "HOW TO PLAY" },
+    menuSound: { x: 160, y: 568, w: 220, h: 48, label: "SOUND: ON" },
+    selectL1: { x: 120, y: 270, w: 300, h: 170 },
+    selectL2: { x: 120, y: 470, w: 300, h: 170 },
+    selectBack: { x: 170, y: 680, w: 200, h: 46, label: "BACK" },
+    howBack: { x: 170, y: 690, w: 200, h: 46, label: "BACK" },
+    resume: { x: 170, y: 430, w: 200, h: 46, label: "RESUME" },
+    restartPause: { x: 170, y: 492, w: 200, h: 46, label: "RESTART" },
+    menuPause: { x: 170, y: 554, w: 200, h: 46, label: "MAIN MENU" },
+    nextLevel: { x: 170, y: 530, w: 200, h: 48, label: "NEXT LEVEL" },
+    retry: { x: 170, y: 530, w: 200, h: 48, label: "RETRY LEVEL" },
+    toMenu: { x: 170, y: 594, w: 200, h: 44, label: "MAIN MENU" },
+    pauseHud: { x: 454, y: 14, w: 72, h: 32, label: "PAUSE" },
+    loadEnergy: { x: 0, y: 0, w: 0, h: 0 },
+    loadWater: { x: 0, y: 0, w: 0, h: 0 },
+    loadFood: { x: 0, y: 0, w: 0, h: 0 }
   };
 
   function loadLevel(index) {
@@ -1457,61 +1457,61 @@
     // Level
     ctx.textAlign = "left";
     ctx.fillStyle = COLORS.muted;
-    ctx.font = "bold 10px 'Segoe UI', sans-serif";
-    ctx.fillText("LEVEL", 18, 20);
+    ctx.font = "bold 9px 'Segoe UI', sans-serif";
+    ctx.fillText("LVL", 12, 20);
     ctx.fillStyle = COLORS.depot;
-    ctx.font = "bold 18px 'Segoe UI', sans-serif";
-    ctx.fillText("L" + def.number, 18, 42);
+    ctx.font = "bold 16px 'Segoe UI', sans-serif";
+    ctx.fillText("L" + def.number, 12, 42);
 
     // Depot Stock
     ctx.fillStyle = COLORS.muted;
-    ctx.font = "bold 10px 'Segoe UI', sans-serif";
-    ctx.fillText("STOCK", 88, 20);
-    ctx.font = "bold 14px 'Segoe UI', sans-serif";
+    ctx.font = "bold 9px 'Segoe UI', sans-serif";
+    ctx.fillText("STOCK", 50, 20);
+    ctx.font = "bold 12px 'Segoe UI', sans-serif";
     ctx.fillStyle = COLORS.energy;
-    ctx.fillText("E:" + depot.stock.energy, 88, 42);
+    ctx.fillText("E:" + depot.stock.energy, 50, 42);
     ctx.fillStyle = COLORS.water;
-    ctx.fillText("W:" + depot.stock.water, 134, 42);
+    ctx.fillText("W:" + depot.stock.water, 84, 42);
     ctx.fillStyle = COLORS.food;
-    ctx.fillText("F:" + depot.stock.food, 182, 42);
+    ctx.fillText("F:" + depot.stock.food, 119, 42);
 
     // Cargo slots
     ctx.fillStyle = COLORS.muted;
-    ctx.font = "bold 10px 'Segoe UI', sans-serif";
-    ctx.fillText("CARGO (" + drone.cargo.length + "/3)", 260, 20);
+    ctx.font = "bold 9px 'Segoe UI', sans-serif";
+    ctx.fillText("CARGO " + drone.cargo.length + "/3", 164, 20);
     for (var i = 0; i < drone.maxCargo; i++) {
-      var sx = 260 + i * 32;
+      var sx = 164 + i * 28;
       var sy = 26;
       ctx.fillStyle = "#0b121e";
       ctx.strokeStyle = COLORS.border;
       ctx.lineWidth = 1.5;
-      roundRect(sx, sy, 26, 26, 5);
+      roundRect(sx, sy, 23, 23, 4);
       ctx.fill();
       ctx.stroke();
       if (drone.cargo[i]) {
-        drawCrateSprite(sx + 13, sy + 13, 18, drone.cargo[i]);
+        drawCrateSprite(sx + 11.5, sy + 11.5, 16, drone.cargo[i]);
       }
     }
 
     // Score
     ctx.textAlign = "center";
     ctx.fillStyle = COLORS.muted;
-    ctx.font = "bold 10px 'Segoe UI', sans-serif";
-    ctx.fillText("SCORE", 495, 20);
+    ctx.font = "bold 9px 'Segoe UI', sans-serif";
+    ctx.fillText("SCORE", 295, 20);
     ctx.fillStyle = COLORS.text;
-    ctx.font = "bold 20px 'Segoe UI', sans-serif";
-    ctx.fillText(String(score), 495, 43);
+    ctx.font = "bold 17px 'Segoe UI', sans-serif";
+    ctx.fillText(String(score), 295, 42);
 
     // Timer space
     ctx.fillStyle = COLORS.muted;
-    ctx.font = "bold 10px 'Segoe UI', sans-serif";
-    ctx.fillText("TIMER", 675, 20);
+    ctx.font = "bold 9px 'Segoe UI', sans-serif";
+    ctx.fillText("TIMER", 392, 20);
     ctx.fillStyle = def.timed ? (timeLeft <= 20 ? COLORS.danger : COLORS.energy) : COLORS.food;
-    ctx.font = "bold 20px 'Segoe UI', sans-serif";
-    ctx.fillText(def.timed ? Math.ceil(timeLeft) + "s" : "UNTIMED", 675, 43);
+    ctx.font = "bold 16px 'Segoe UI', sans-serif";
+    ctx.fillText(def.timed ? Math.ceil(timeLeft) + "s" : "FREE", 392, 42);
 
     // Pause button
-    drawButton(buttons.pauseHud, buttons.pauseHud.label, COLORS.depot, 12);
+    drawButton(buttons.pauseHud, buttons.pauseHud.label, COLORS.depot, 11);
 
     // One unified popup for messages (or level hint if no active popup)
     var msgText = popupTimer > 0 ? popupMessage : (hintTimer > 0 ? levelHint : "");
@@ -1522,11 +1522,11 @@
       ctx.fillStyle = "rgba(12, 22, 38, 0.94)";
       ctx.strokeStyle = msgColor;
       ctx.lineWidth = 1.8;
-      roundRect(210, HUD_HEIGHT + 8, 540, 30, 8);
+      roundRect(24, HUD_HEIGHT + 8, W - 48, 30, 8);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = COLORS.text;
-      ctx.font = "bold 12px 'Segoe UI', sans-serif";
+      ctx.font = "bold 11px 'Segoe UI', sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(msgText, W / 2, HUD_HEIGHT + 27);
       ctx.restore();
@@ -1537,8 +1537,8 @@
     ctx.fillRect(0, H - 24, W, 24);
     ctx.textAlign = "center";
     ctx.fillStyle = COLORS.muted;
-    ctx.font = "11px 'Segoe UI', sans-serif";
-    ctx.fillText("WASD / Arrows: Move  •  1/2/3: Load (Depot) / Deliver (Station)  •  Q: Return  •  F: Finish  •  P: Pause  •  M: Mute", W / 2, H - 8);
+    ctx.font = "10px 'Segoe UI', sans-serif";
+    ctx.fillText("WASD/Arrows Move • 1/2/3 Load/Deliver • Q Return • F Finish • P Pause", W / 2, H - 8);
   }
 
   function drawLoadButton(rect, type) {
@@ -1587,22 +1587,23 @@
     ctx.fillStyle = "rgba(15, 25, 42, 0.92)";
     ctx.strokeStyle = "rgba(126, 168, 255, 0.45)";
     ctx.lineWidth = 2;
-    roundRect(180, 96, 600, 356, 16);
+    roundRect(36, 250, 468, 410, 16);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = "center";
     ctx.fillStyle = COLORS.depot;
-    ctx.font = "bold 13px 'Segoe UI', sans-serif";
-    ctx.fillText("HTML5 CANVAS • DRONE DISPATCH", W / 2, 144);
+    ctx.font = "bold 12px 'Segoe UI', sans-serif";
+    ctx.fillText("HTML5 CANVAS • DRONE DISPATCH", W / 2, 306);
 
     ctx.fillStyle = COLORS.text;
-    ctx.font = "bold 46px 'Segoe UI', sans-serif";
-    ctx.fillText("RESOURCE ALLOCATION", W / 2, 200);
+    ctx.font = "bold 36px 'Segoe UI', sans-serif";
+    ctx.fillText("RESOURCE", W / 2, 356);
+    ctx.fillText("ALLOCATION", W / 2, 398);
 
     ctx.fillStyle = COLORS.muted;
-    ctx.font = "13px 'Segoe UI', sans-serif";
-    ctx.fillText("Use Mouse or Arrows + Enter", W / 2, 232);
+    ctx.font = "12px 'Segoe UI', sans-serif";
+    ctx.fillText("Use Touch, Mouse, or Arrows + Enter", W / 2, 424);
 
     buttons.menuSound.label = "SOUND: " + (soundEnabled ? "ON" : "OFF");
     drawButton(buttons.menuPlay, buttons.menuPlay.label, menuIndex === 0 ? "#ffffff" : COLORS.food, 16);
@@ -1618,28 +1619,29 @@
     ctx.fillStyle = "rgba(15, 25, 42, 0.95)";
     ctx.strokeStyle = COLORS.depot;
     ctx.lineWidth = 2;
-    roundRect(170, 92, 620, 368, 16);
+    roundRect(36, 220, 468, 540, 16);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = "center";
     ctx.fillStyle = COLORS.text;
-    ctx.font = "bold 30px 'Segoe UI', sans-serif";
-    ctx.fillText("HOW TO PLAY", W / 2, 142);
+    ctx.font = "bold 28px 'Segoe UI', sans-serif";
+    ctx.fillText("HOW TO PLAY", W / 2, 278);
 
     ctx.textAlign = "left";
-    ctx.font = "15px 'Segoe UI', sans-serif";
+    ctx.font = "14px 'Segoe UI', sans-serif";
     ctx.fillStyle = COLORS.text;
     var lines = [
-      "• Move Drone: WASD / Arrow keys (or click to fly)",
-      "• Load at Depot: Press 1 (Energy), 2 (Water), 3 (Food) — max 3 crates",
-      "• Return Cargo: Press Q while at the Depot",
-      "• Deliver at Station: Press 1 / 2 / 3 (permanent, cannot be undone)",
-      "• Finish Level: Press F once every station's minimum (✓) is met",
-      "• Other Keys: P = Pause  •  R = Restart  •  M = Mute  •  T = Skip Guide"
+      "• Move: WASD / Arrows / Click / Joystick",
+      "• Load at Depot: 1 Energy, 2 Water, 3 Food",
+      "• Max 3 crates carried at a time",
+      "• Return Cargo: Q (while at Depot)",
+      "• Deliver at Station: 1 / 2 / 3 (permanent)",
+      "• Finish Level: F once all mins (✓) are met",
+      "• P = Pause • R = Restart • M = Mute"
     ];
     for (var i = 0; i < lines.length; i++) {
-      ctx.fillText(lines[i], 210, 196 + i * 31);
+      ctx.fillText(lines[i], 68, 340 + i * 44);
     }
 
     drawButton(buttons.howBack, buttons.howBack.label, COLORS.depot, 15);
@@ -1687,8 +1689,8 @@
 
     ctx.textAlign = "center";
     ctx.fillStyle = COLORS.text;
-    ctx.font = "bold 36px 'Segoe UI', sans-serif";
-    ctx.fillText("SELECT LEVEL", W / 2, 134);
+    ctx.font = "bold 34px 'Segoe UI', sans-serif";
+    ctx.fillText("SELECT LEVEL", W / 2, 224);
 
     drawLevelCard(buttons.selectL1, 0, "LEVEL 1", "Untimed Training • Open Arena", false, selectIndex === 0);
     drawLevelCard(buttons.selectL2, 1, "LEVEL 2", "90 Seconds • Blockers", !progress.level1Won, selectIndex === 1);
@@ -1702,14 +1704,14 @@
     ctx.fillStyle = "rgba(16, 26, 42, 0.94)";
     ctx.strokeStyle = COLORS.depot;
     ctx.lineWidth = 2;
-    roundRect(300, 146, 360, 268, 16);
+    roundRect(90, 346, 360, 290, 16);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = "center";
     ctx.fillStyle = COLORS.text;
     ctx.font = "bold 32px 'Segoe UI', sans-serif";
-    ctx.fillText("PAUSED", W / 2, 200);
+    ctx.fillText("PAUSED", W / 2, 400);
 
     drawButton(buttons.resume, buttons.resume.label, COLORS.food, 15);
     drawButton(buttons.restartPause, "SOUND: " + (soundEnabled ? "ON" : "OFF"), COLORS.energy, 15);
@@ -1723,45 +1725,45 @@
     ctx.fillStyle = "rgba(16, 26, 42, 0.95)";
     ctx.strokeStyle = isWin ? COLORS.food : COLORS.danger;
     ctx.lineWidth = 2;
-    roundRect(240, 134, 480, 290, 16);
+    roundRect(40, 340, 460, 326, 16);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = "center";
     ctx.fillStyle = isWin ? COLORS.food : COLORS.danger;
-    ctx.font = "bold 36px 'Segoe UI', sans-serif";
-    ctx.fillText(isWin ? "LEVEL COMPLETE!" : "LEVEL FAILED", W / 2, 186);
+    ctx.font = "bold 32px 'Segoe UI', sans-serif";
+    ctx.fillText(isWin ? "LEVEL COMPLETE!" : "LEVEL FAILED", W / 2, 396);
 
     if (isWin) {
       var stars = getStarsForScore(score);
       ctx.font = "bold 34px 'Segoe UI', sans-serif";
       for (var s = 0; s < 3; s++) {
         ctx.fillStyle = s < stars ? COLORS.energy : "rgba(149, 170, 197, 0.32)";
-        ctx.fillText("★", W / 2 + (s - 1) * 44, 224);
+        ctx.fillText("★", W / 2 + (s - 1) * 44, 438);
       }
       ctx.fillStyle = COLORS.text;
       ctx.font = "bold 17px 'Segoe UI', sans-serif";
-      ctx.fillText("SCORE: " + score + "  (" + stars + "/3 STARS)", W / 2, 250);
+      ctx.fillText("SCORE: " + score + "  (" + stars + "/3 STARS)", W / 2, 466);
     } else {
       ctx.fillStyle = COLORS.text;
       ctx.font = "bold 18px 'Segoe UI', sans-serif";
-      ctx.fillText("SCORE: " + score, W / 2, 232);
+      ctx.fillText("SCORE: " + score, W / 2, 444);
     }
 
     ctx.fillStyle = COLORS.muted;
-    ctx.font = "13px 'Segoe UI', sans-serif";
+    ctx.font = "12px 'Segoe UI', sans-serif";
     ctx.fillText(
       endReason || (isWin ? "All stations reached their minimum survival need." : "Not all stations reached their minimum."),
       W / 2,
-      274
+      490
     );
     ctx.font = "11px 'Segoe UI', sans-serif";
     ctx.fillText(
       currentLevelIndex === 1
-        ? "Stars: Win = 1  •  240 pts = 2  •  380 pts = 3   |   Press R to restart"
-        : "Stars: Win = 1  •  180 pts = 2  •  200 pts = 3   |   Press R to restart",
+        ? "Stars: Win=1 • 240=2 • 380=3  |  R to restart"
+        : "Stars: Win=1 • 180=2 • 200=3  |  R to restart",
       W / 2,
-      294
+      512
     );
 
     if (isWin && currentLevelIndex === 0) {
@@ -1814,7 +1816,7 @@
     ctx.fillStyle = "rgba(12, 22, 38, 0.94)";
     ctx.strokeStyle = COLORS.energy;
     ctx.lineWidth = 1.8;
-    roundRect(205, H - 62, 550, 30, 8);
+    roundRect(22, H - 62, W - 44, 30, 8);
     ctx.fill();
     ctx.stroke();
 
