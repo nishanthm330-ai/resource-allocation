@@ -44,18 +44,23 @@
   var progress = {
     level1Won: false,
     stars: [0, 0],
-    bestScores: [0, 0]
+    bestScores: [0, 0],
+    soundEnabled: true
   };
   try {
     var saved = window.localStorage.getItem("resourceAllocationProgress");
     if (saved) {
       var parsed = JSON.parse(saved);
-      if (parsed && typeof parsed.level1Won === "boolean") progress = parsed;
+      if (parsed && typeof parsed.level1Won === "boolean") {
+        progress = parsed;
+        if (typeof parsed.soundEnabled === "boolean") soundEnabled = parsed.soundEnabled;
+      }
     }
   } catch (e) {}
 
   function saveProgress() {
     try {
+      progress.soundEnabled = soundEnabled;
       window.localStorage.setItem("resourceAllocationProgress", JSON.stringify(progress));
     } catch (e) {}
   }
@@ -604,7 +609,7 @@
     if (gameState === STATE.MENU) {
       if (hitRect(p.x, p.y, buttons.menuPlay)) { playSound("click"); selectIndex = 0; gameState = STATE.LEVEL_SELECT; }
       else if (hitRect(p.x, p.y, buttons.menuHow)) { playSound("click"); gameState = STATE.HOW_TO_PLAY; }
-      else if (hitRect(p.x, p.y, buttons.menuSound)) { soundEnabled = !soundEnabled; playSound("click"); }
+      else if (hitRect(p.x, p.y, buttons.menuSound)) { soundEnabled = !soundEnabled; saveProgress(); playSound("click"); }
       return;
     }
 
@@ -624,7 +629,11 @@
 
     if (gameState === STATE.PAUSED) {
       if (hitRect(p.x, p.y, buttons.resume)) gameState = STATE.PLAYING;
-      else if (hitRect(p.x, p.y, buttons.restartPause)) loadLevel(currentLevelIndex);
+      else if (hitRect(p.x, p.y, buttons.restartPause)) {
+        soundEnabled = !soundEnabled;
+        saveProgress();
+        if (soundEnabled) { unlockAudio(); playSound("click"); }
+      }
       else if (hitRect(p.x, p.y, buttons.menuPause)) gameState = STATE.MENU;
       return;
     }
@@ -692,6 +701,7 @@
 
     if (k === "m") {
       soundEnabled = !soundEnabled;
+      saveProgress();
       if (soundEnabled) { unlockAudio(); playSound("click"); }
       showPopup("SOUND: " + (soundEnabled ? "ON" : "MUTED"), soundEnabled ? COLORS.energy : COLORS.muted, 1.5);
       return;
@@ -780,6 +790,13 @@
 
   window.addEventListener("blur", function () {
     keys = {};
+  });
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden && gameState === STATE.PLAYING) {
+      keys = {};
+      gameState = STATE.PAUSED;
+    }
   });
 
   function update(dt) {
@@ -1697,7 +1714,7 @@
     ctx.fillText("PAUSED", W / 2, 200);
 
     drawButton(buttons.resume, buttons.resume.label, COLORS.food, 15);
-    drawButton(buttons.restartPause, buttons.restartPause.label, COLORS.energy, 15);
+    drawButton(buttons.restartPause, "SOUND: " + (soundEnabled ? "ON" : "OFF"), COLORS.energy, 15);
     drawButton(buttons.menuPause, buttons.menuPause.label, COLORS.depot, 15);
   }
 
