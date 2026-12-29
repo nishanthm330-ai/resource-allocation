@@ -136,6 +136,9 @@
   var endReason = "";
   var activePad = null;
   var showHitboxes = false;
+  var tutorialStep = 0; // 0=move, 1=load, 2=deliver, 3=minimum, 4=limited, 5=done
+  var tutorialTimer = 0;
+  var deliveredAny = false;
 
   function showPopup(text, color, duration) {
     popupMessage = text;
@@ -211,6 +214,9 @@
     particles = [];
     floatingTexts = [];
     endReason = "";
+    tutorialStep = def.number === 1 ? 0 : 5;
+    tutorialTimer = 0;
+    deliveredAny = false;
     levelHint = def.subtitle;
     hintTimer = 4.5;
     gameState = STATE.PLAYING;
@@ -393,6 +399,7 @@
     drone.cargo.splice(cargoIdx, 1);
     st.have[type] += 1;
     st.pulse = 1;
+    deliveredAny = true;
     score += 10;
 
     if (!wasFull && isStationFull(st)) {
@@ -590,6 +597,10 @@
     else if (k === "q") returnCargo();
     else if (k === "f") finishLevel();
     else if (k === "h") showHitboxes = !showHitboxes;
+    else if (k === "t" && tutorialStep < 5) {
+      tutorialStep = 5;
+      showPopup("Tutorial skipped", COLORS.muted, 1.5);
+    }
   });
 
   window.addEventListener("keyup", function (evt) {
@@ -607,6 +618,29 @@
     var def = LEVELS[currentLevelIndex];
     if (hintTimer > 0) hintTimer -= dt;
     if (popupTimer > 0) popupTimer -= dt;
+
+    // Level 1 step-by-step tutorial progression
+    if (def.number === 1 && tutorialStep < 5) {
+      if (tutorialStep === 0) {
+        if (Math.hypot(drone.x - depot.x, drone.y - depot.y) > 45) tutorialStep = 1;
+      } else if (tutorialStep === 1) {
+        if (drone.cargo.length > 0) tutorialStep = 2;
+      } else if (tutorialStep === 2) {
+        if (deliveredAny) {
+          tutorialStep = 3;
+          tutorialTimer = 4.0;
+        }
+      } else if (tutorialStep === 3) {
+        tutorialTimer -= dt;
+        if (tutorialTimer <= 0) {
+          tutorialStep = 4;
+          tutorialTimer = 4.5;
+        }
+      } else if (tutorialStep === 4) {
+        tutorialTimer -= dt;
+        if (tutorialTimer <= 0) tutorialStep = 5;
+      }
+    }
 
     // Timer for Level 2
     if (def.timed) {
@@ -1398,6 +1432,45 @@
     ctx.restore();
   }
 
+  function drawTutorialGuide() {
+    if (LEVELS[currentLevelIndex].number !== 1 || tutorialStep >= 5) return;
+
+    var steps = [
+      { tx: drone.x, ty: drone.y - 44, msg: "STEP 1/5: Move with WASD / Arrows  (T to skip)" },
+      { tx: depot.x, ty: depot.y - 54, msg: "STEP 2/5: At Depot, press 1/2/3 to load crates  (T to skip)" },
+      { tx: stations[0].x, ty: stations[0].y + 52, msg: "STEP 3/5: Fly to a station & press 1/2/3 to deliver  (T to skip)" },
+      { tx: stations[0].x, ty: stations[0].y + 38, msg: "STEP 4/5: Meet every station's minimum (green ✓)  (T to skip)" },
+      { tx: depot.x, ty: depot.y - 54, msg: "STEP 5/5: Stock is limited — can't fill all! Press F when mins met" }
+    ];
+
+    var cur = steps[tutorialStep];
+    var bob = Math.sin(elapsed * 6) * 5;
+
+    ctx.save();
+    // Pulsing guide arrow pointing at the target
+    ctx.fillStyle = COLORS.energy;
+    ctx.beginPath();
+    ctx.moveTo(cur.tx, cur.ty + bob);
+    ctx.lineTo(cur.tx - 9, cur.ty - 14 + bob);
+    ctx.lineTo(cur.tx + 9, cur.ty - 14 + bob);
+    ctx.closePath();
+    ctx.fill();
+
+    // Short step message pill above bottom key hint
+    ctx.fillStyle = "rgba(12, 22, 38, 0.94)";
+    ctx.strokeStyle = COLORS.energy;
+    ctx.lineWidth = 1.8;
+    roundRect(205, H - 62, 550, 30, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "bold 12px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(cur.msg, W / 2, H - 43);
+    ctx.restore();
+  }
+
   function render() {
     if (gameState === STATE.MENU) {
       drawMenu();
@@ -1410,6 +1483,7 @@
     drawStations();
     drawDrone();
     drawHitboxes();
+    drawTutorialGuide();
     drawParticles();
     drawHUD();
 
