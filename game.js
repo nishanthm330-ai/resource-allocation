@@ -155,8 +155,9 @@
         }
       ],
       blockers: [
-        { x: 245, y: 295, w: 140, h: 30 },
-        { x: 575, y: 295, w: 140, h: 30 }
+        { x: 140, y: 270, w: 96, h: 24, speed: 120, dir: 1 },
+        { x: 640, y: 325, w: 96, h: 24, speed: 160, dir: -1 },
+        { x: 360, y: 375, w: 96, h: 24, speed: 200, dir: 1 }
       ]
     }
   ];
@@ -251,7 +252,14 @@
     blockers = [];
     for (var b = 0; b < def.blockers.length; b++) {
       var bl = def.blockers[b];
-      blockers.push({ x: bl.x, y: bl.y, w: bl.w, h: bl.h });
+      blockers.push({
+        x: bl.x,
+        y: bl.y,
+        w: bl.w,
+        h: bl.h,
+        speed: bl.speed || 0,
+        dir: bl.dir || 1
+      });
     }
 
     drone.x = depot.x;
@@ -821,6 +829,21 @@
     if (drone.x > W - drone.r - 10) { drone.x = W - drone.r - 10; drone.vx = 0; }
     if (drone.y < HUD_HEIGHT + drone.r + 6) { drone.y = HUD_HEIGHT + drone.r + 6; drone.vy = 0; }
     if (drone.y > H - drone.r - 10) { drone.y = H - drone.r - 10; drone.vy = 0; }
+
+    // Move horizontal blockers & bounce at edges (never touch any pad)
+    for (var bm = 0; bm < blockers.length; bm++) {
+      var blk = blockers[bm];
+      if (blk.speed > 0) {
+        blk.x += blk.dir * blk.speed * dt;
+        if (blk.x <= 16) {
+          blk.x = 16;
+          blk.dir = 1;
+        } else if (blk.x + blk.w >= W - 16) {
+          blk.x = W - 16 - blk.w;
+          blk.dir = -1;
+        }
+      }
+    }
 
     // Blocker collisions (Level 2)
     for (var b = 0; b < blockers.length; b++) {
