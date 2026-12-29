@@ -46,9 +46,9 @@
       timeLimit: 0,
       depotStock: { energy: 4, water: 4, food: 4 },
       stations: [
-        { id: "energy", name: "SOLAR RELAY", type: "energy", x: 185, y: 170, r: 42, have: 0, min: 3, max: 5 },
-        { id: "water", name: "HYDRO HUB", type: "water", x: 775, y: 170, r: 42, have: 0, min: 3, max: 5 },
-        { id: "food", name: "BIO DOME", type: "food", x: 480, y: 405, r: 42, have: 0, min: 3, max: 5 }
+        { id: "hospital", kind: "hospital", name: "HOSPITAL", type: "energy", x: 185, y: 170, r: 42, have: 0, min: 3, max: 5 },
+        { id: "farm", kind: "farm", name: "FARM", type: "water", x: 775, y: 170, r: 42, have: 0, min: 3, max: 5 },
+        { id: "shelter", kind: "shelter", name: "SHELTER", type: "food", x: 480, y: 405, r: 42, have: 0, min: 3, max: 5 }
       ],
       blockers: []
     },
@@ -58,17 +58,18 @@
       subtitle: "90 Seconds • Navigate blockers • Balance limited stock",
       timed: true,
       timeLimit: 90,
-      depotStock: { energy: 4, water: 4, food: 4 },
+      depotStock: { energy: 6, water: 4, food: 4 },
       stations: [
-        { id: "energy", name: "SOLAR RELAY", type: "energy", x: 155, y: 155, r: 40, have: 0, min: 3, max: 6 },
-        { id: "water", name: "HYDRO HUB", type: "water", x: 805, y: 155, r: 40, have: 0, min: 3, max: 6 },
-        { id: "food", name: "BIO DOME", type: "food", x: 480, y: 412, r: 40, have: 0, min: 3, max: 6 }
+        { id: "hospital", kind: "hospital", name: "HOSPITAL", type: "energy", x: 155, y: 150, r: 40, have: 0, min: 2, max: 5 },
+        { id: "factory", kind: "factory", name: "FACTORY", type: "energy", x: 155, y: 380, r: 40, have: 0, min: 3, max: 6 },
+        { id: "farm", kind: "farm", name: "FARM", type: "water", x: 805, y: 150, r: 40, have: 0, min: 3, max: 6 },
+        { id: "shelter", kind: "shelter", name: "SHELTER", type: "food", x: 805, y: 380, r: 40, have: 0, min: 3, max: 6 }
       ],
       blockers: [
-        { x: 265, y: 130, w: 34, h: 170 },
-        { x: 661, y: 130, w: 34, h: 170 },
-        { x: 350, y: 318, w: 100, h: 28 },
-        { x: 510, y: 318, w: 100, h: 28 }
+        { x: 265, y: 120, w: 34, h: 150 },
+        { x: 661, y: 120, w: 34, h: 150 },
+        { x: 265, y: 310, w: 34, h: 120 },
+        { x: 661, y: 310, w: 34, h: 120 }
       ]
     }
   ];
@@ -121,6 +122,7 @@
       var s = def.stations[i];
       stations.push({
         id: s.id,
+        kind: s.kind,
         name: s.name,
         type: s.type,
         x: s.x,
@@ -511,9 +513,117 @@
     }
   }
 
+  function drawCrateSprite(x, y, size, type) {
+    var meta = RESOURCE_META[type];
+    var half = size / 2;
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Crate body
+    ctx.fillStyle = "#0e1a2b";
+    ctx.strokeStyle = meta.color;
+    ctx.lineWidth = Math.max(1.5, size * 0.1);
+    roundRect(-half, -half, size, size, Math.max(2, size * 0.18));
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner tint
+    ctx.fillStyle = meta.color;
+    ctx.globalAlpha = 0.22;
+    roundRect(-half + 2, -half + 2, size - 4, size - 4, Math.max(1, size * 0.12));
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Resource icon
+    ctx.fillStyle = meta.color;
+    ctx.strokeStyle = meta.color;
+    if (type === "energy") {
+      // Lightning bolt
+      ctx.beginPath();
+      ctx.moveTo(size * 0.08, -size * 0.34);
+      ctx.lineTo(-size * 0.2, size * 0.04);
+      ctx.lineTo(0, size * 0.04);
+      ctx.lineTo(-size * 0.08, size * 0.34);
+      ctx.lineTo(size * 0.2, -size * 0.04);
+      ctx.lineTo(0, -size * 0.04);
+      ctx.closePath();
+      ctx.fill();
+    } else if (type === "water") {
+      // Droplet
+      ctx.beginPath();
+      ctx.moveTo(0, -size * 0.32);
+      ctx.quadraticCurveTo(size * 0.26, 0, size * 0.2, size * 0.14);
+      ctx.arc(0, size * 0.12, size * 0.2, 0.1, Math.PI - 0.1, false);
+      ctx.quadraticCurveTo(-size * 0.26, 0, 0, -size * 0.32);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // Food leaf
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.22, size * 0.24);
+      ctx.quadraticCurveTo(-size * 0.22, -size * 0.24, size * 0.24, -size * 0.26);
+      ctx.quadraticCurveTo(size * 0.22, size * 0.24, -size * 0.22, size * 0.24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#0e1a2b";
+      ctx.lineWidth = Math.max(1, size * 0.06);
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.16, size * 0.18);
+      ctx.lineTo(size * 0.14, -size * 0.14);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawStationIcon(kind, color) {
+    ctx.save();
+    ctx.translate(0, -14);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+
+    if (kind === "hospital") {
+      // Medical cross
+      ctx.fillRect(-3.5, -10, 7, 20);
+      ctx.fillRect(-10, -3.5, 20, 7);
+    } else if (kind === "farm") {
+      // Greenhouse roof & crop rows
+      ctx.beginPath();
+      ctx.moveTo(-12, 2);
+      ctx.lineTo(0, -10);
+      ctx.lineTo(12, 2);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fillRect(-10, 5, 20, 2.5);
+      ctx.fillRect(-7, 9, 14, 2.5);
+    } else if (kind === "factory") {
+      // Sawtooth roof + smokestack
+      ctx.beginPath();
+      ctx.moveTo(-12, 9);
+      ctx.lineTo(-12, -2);
+      ctx.lineTo(-4, 3);
+      ctx.lineTo(-4, -2);
+      ctx.lineTo(4, 3);
+      ctx.lineTo(4, -9);
+      ctx.lineTo(11, -9);
+      ctx.lineTo(11, 9);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // Shelter dome
+      ctx.beginPath();
+      ctx.arc(0, 7, 12, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fillRect(-4, 0, 8, 7);
+    }
+    ctx.restore();
+  }
+
   function drawBlockers() {
     for (var i = 0; i < blockers.length; i++) {
       var bl = blockers[i];
+      ctx.save();
       ctx.fillStyle = COLORS.blocker;
       ctx.strokeStyle = COLORS.blockerStroke;
       ctx.lineWidth = 2;
@@ -521,9 +631,19 @@
       ctx.fill();
       ctx.stroke();
 
-      // Hazard stripe accent
-      ctx.fillStyle = "rgba(255, 92, 114, 0.28)";
-      ctx.fillRect(bl.x + 4, bl.y + 4, bl.w - 8, 5);
+      // Clipped diagonal hazard stripes
+      ctx.beginPath();
+      roundRect(bl.x + 2, bl.y + 2, bl.w - 4, bl.h - 4, 4);
+      ctx.clip();
+      ctx.strokeStyle = "rgba(247, 201, 72, 0.25)";
+      ctx.lineWidth = 8;
+      for (var s = -bl.h; s < bl.w + bl.h; s += 20) {
+        ctx.beginPath();
+        ctx.moveTo(bl.x + s, bl.y);
+        ctx.lineTo(bl.x + s - bl.h, bl.y + bl.h);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   }
 
@@ -547,26 +667,38 @@
     ctx.strokeStyle = COLORS.depot;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(0, 0, depot.r, 0, Math.PI * 2);
+    for (var i = 0; i < 6; i++) {
+      var ang = (Math.PI / 3) * i - Math.PI / 6;
+      var hx = Math.cos(ang) * depot.r;
+      var hy = Math.sin(ang) * depot.r;
+      if (i === 0) ctx.moveTo(hx, hy);
+      else ctx.lineTo(hx, hy);
+    }
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = "center";
     ctx.fillStyle = COLORS.text;
-    ctx.font = "bold 13px 'Segoe UI', sans-serif";
-    ctx.fillText("DEPOT", 0, -14);
+    ctx.font = "bold 12px 'Segoe UI', sans-serif";
+    ctx.fillText("DEPOT", 0, -20);
+
+    // Mini crate sprites inside depot
+    drawCrateSprite(-22, 0, 15, "energy");
+    drawCrateSprite(0, 0, 15, "water");
+    drawCrateSprite(22, 0, 15, "food");
 
     ctx.font = "bold 11px 'Segoe UI', sans-serif";
     ctx.fillStyle = COLORS.energy;
-    ctx.fillText("E:" + depot.stock.energy, -24, 12);
+    ctx.fillText(String(depot.stock.energy), -22, 20);
     ctx.fillStyle = COLORS.water;
-    ctx.fillText("W:" + depot.stock.water, 0, 12);
+    ctx.fillText(String(depot.stock.water), 0, 20);
     ctx.fillStyle = COLORS.food;
-    ctx.fillText("F:" + depot.stock.food, 24, 12);
+    ctx.fillText(String(depot.stock.food), 22, 20);
 
     ctx.fillStyle = COLORS.muted;
-    ctx.font = "10px 'Segoe UI', sans-serif";
-    ctx.fillText(near ? "PRESS 1 / 2 / 3" : "STOCK", 0, 29);
+    ctx.font = "9px 'Segoe UI', sans-serif";
+    ctx.fillText(near ? "1 / 2 / 3 LOAD" : "STOCK", 0, 34);
     ctx.restore();
   }
 
@@ -597,18 +729,20 @@
       ctx.fill();
       ctx.stroke();
 
+      drawStationIcon(st.kind, meta.color);
+
       ctx.textAlign = "center";
       ctx.fillStyle = meta.color;
-      ctx.font = "bold 11px 'Segoe UI', sans-serif";
-      ctx.fillText(st.name, 0, -14);
+      ctx.font = "bold 10px 'Segoe UI', sans-serif";
+      ctx.fillText(st.name, 0, 5);
 
       ctx.fillStyle = COLORS.text;
-      ctx.font = "bold 20px 'Segoe UI', sans-serif";
-      ctx.fillText(st.have + "/" + st.min, 0, 8);
+      ctx.font = "bold 16px 'Segoe UI', sans-serif";
+      ctx.fillText(st.have + "/" + st.min, 0, 23);
 
       ctx.fillStyle = met ? COLORS.food : COLORS.muted;
-      ctx.font = "bold 10px 'Segoe UI', sans-serif";
-      ctx.fillText(met ? "MIN MET" : "MAX " + st.max, 0, 24);
+      ctx.font = "bold 9px 'Segoe UI', sans-serif";
+      ctx.fillText(met ? "MIN MET" : "MAX " + st.max, 0, 35);
       ctx.restore();
 
       // Capacity bar below station (shows min threshold vs full capacity)
@@ -657,21 +791,52 @@
     ctx.arc(0, 0, drone.r + 6, 0, Math.PI * 2);
     ctx.fill();
 
+    // Quadcopter arms & spinning rotors
+    var rotorOffsets = [
+      { x: -15, y: -15 },
+      { x: 15, y: -15 },
+      { x: -15, y: 15 },
+      { x: 15, y: 15 }
+    ];
+    ctx.strokeStyle = COLORS.depot;
+    ctx.lineWidth = 3;
+    for (var r = 0; r < rotorOffsets.length; r++) {
+      var ro = rotorOffsets[r];
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(ro.x, ro.y);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(126, 168, 255, 0.25)";
+      ctx.beginPath();
+      ctx.arc(ro.x, ro.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(ro.x, ro.y);
+      ctx.rotate(elapsed * 16 + r);
+      ctx.strokeStyle = "#cfe2ff";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-5, 0);
+      ctx.lineTo(5, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Drone chassis
-    ctx.fillStyle = "#e6f0ff";
+    ctx.fillStyle = "#182b47";
     ctx.strokeStyle = COLORS.depot;
     ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, drone.r, 0, Math.PI * 2);
+    roundRect(-12, -10, 24, 20, 6);
     ctx.fill();
     ctx.stroke();
 
-    // Cargo slots on drone
+    // Cargo crate sprites on drone
     for (var i = 0; i < drone.cargo.length; i++) {
       var type = drone.cargo[i];
-      var ox = (i - (drone.cargo.length - 1) / 2) * 9;
-      ctx.fillStyle = RESOURCE_META[type].color;
-      ctx.fillRect(ox - 3.5, -3.5, 7, 7);
+      var ox = (i - (drone.cargo.length - 1) / 2) * 10;
+      drawCrateSprite(ox, 0, 9, type);
     }
 
     ctx.restore();
@@ -777,9 +942,7 @@
       ctx.fill();
       ctx.stroke();
       if (drone.cargo[i]) {
-        ctx.fillStyle = RESOURCE_META[drone.cargo[i]].color;
-        roundRect(sx + 5, sy + 5, 20, 20, 4);
-        ctx.fill();
+        drawCrateSprite(sx + 15, sy + 15, 22, drone.cargo[i]);
       }
     }
 
