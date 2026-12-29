@@ -9,11 +9,59 @@
 
   var STATE = {
     MENU: "menu",
+    LEVEL_SELECT: "level_select",
+    HOW_TO_PLAY: "how_to_play",
     PLAYING: "playing",
     PAUSED: "paused",
     WIN: "win",
     LOSE: "lose"
   };
+
+  var soundEnabled = true;
+  var audioCtx = null;
+  function playSound(kind) {
+    if (!soundEnabled) return;
+    try {
+      if (!audioCtx) {
+        var AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtor) audioCtx = new AudioCtor();
+      }
+      if (!audioCtx) return;
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      var now = audioCtx.currentTime;
+      if (kind === "load") { osc.frequency.setValueAtTime(520, now); gain.gain.setValueAtTime(0.08, now); osc.start(now); osc.stop(now + 0.08); }
+      else if (kind === "deliver") { osc.frequency.setValueAtTime(680, now); osc.frequency.exponentialRampToValueAtTime(880, now + 0.1); gain.gain.setValueAtTime(0.09, now); osc.start(now); osc.stop(now + 0.12); }
+      else if (kind === "error") { osc.type = "sawtooth"; osc.frequency.setValueAtTime(190, now); gain.gain.setValueAtTime(0.06, now); osc.start(now); osc.stop(now + 0.12); }
+      else if (kind === "win") { osc.frequency.setValueAtTime(523, now); osc.frequency.setValueAtTime(659, now + 0.09); osc.frequency.setValueAtTime(784, now + 0.18); gain.gain.setValueAtTime(0.1, now); osc.start(now); osc.stop(now + 0.32); }
+      else if (kind === "lose") { osc.type = "triangle"; osc.frequency.setValueAtTime(280, now); osc.frequency.exponentialRampToValueAtTime(140, now + 0.25); gain.gain.setValueAtTime(0.1, now); osc.start(now); osc.stop(now + 0.28); }
+      else { osc.frequency.setValueAtTime(440, now); gain.gain.setValueAtTime(0.06, now); osc.start(now); osc.stop(now + 0.05); }
+    } catch (e) {}
+  }
+
+  var progress = {
+    level1Won: false,
+    stars: [0, 0],
+    bestScores: [0, 0]
+  };
+  try {
+    var saved = window.localStorage.getItem("resourceAllocationProgress");
+    if (saved) {
+      var parsed = JSON.parse(saved);
+      if (parsed && typeof parsed.level1Won === "boolean") progress = parsed;
+    }
+  } catch (e) {}
+
+  function saveProgress() {
+    try {
+      window.localStorage.setItem("resourceAllocationProgress", JSON.stringify(progress));
+    } catch (e) {}
+  }
+
+  var menuIndex = 0; // 0=PLAY, 1=HOW TO PLAY, 2=SOUND
+  var selectIndex = 0; // 0=Level 1, 1=Level 2, 2=Back
 
   var COLORS = {
     bg: "#0d1522",
@@ -147,8 +195,13 @@
   }
 
   var buttons = {
-    playL1: { x: 295, y: 332, w: 170, h: 46, label: "LEVEL 1" },
-    playL2: { x: 495, y: 332, w: 170, h: 46, label: "LEVEL 2 (90s)" },
+    menuPlay: { x: 370, y: 268, w: 220, h: 44, label: "PLAY" },
+    menuHow: { x: 370, y: 322, w: 220, h: 44, label: "HOW TO PLAY" },
+    menuSound: { x: 370, y: 376, w: 220, h: 44, label: "SOUND: ON" },
+    selectL1: { x: 185, y: 185, w: 260, h: 165 },
+    selectL2: { x: 515, y: 185, w: 260, h: 165 },
+    selectBack: { x: 380, y: 382, w: 200, h: 42, label: "BACK" },
+    howBack: { x: 380, y: 392, w: 200, h: 42, label: "BACK" },
     resume: { x: 380, y: 230, w: 200, h: 44, label: "RESUME" },
     restartPause: { x: 380, y: 286, w: 200, h: 44, label: "RESTART" },
     menuPause: { x: 380, y: 342, w: 200, h: 44, label: "MAIN MENU" },
@@ -339,9 +392,16 @@
     var def = LEVELS[currentLevelIndex];
     if (checkWinCondition()) {
       if (def.timed) score += Math.floor(timeLeft * 10);
+      var earnedStars = getStarsForScore(score);
+      if (currentLevelIndex === 0) progress.level1Won = true;
+      if (earnedStars > progress.stars[currentLevelIndex]) progress.stars[currentLevelIndex] = earnedStars;
+      if (score > progress.bestScores[currentLevelIndex]) progress.bestScores[currentLevelIndex] = score;
+      saveProgress();
+      playSound("win");
       endReason = "All station minimums met!";
       gameState = STATE.WIN;
     } else {
+      playSound("lose");
       endReason = "Finished early before all minimums were met.";
       gameState = STATE.LOSE;
     }
@@ -498,8 +558,23 @@
     var p = getCanvasCoords(evt);
 
     if (gameState === STATE.MENU) {
-      if (hitRect(p.x, p.y, buttons.playL1)) loadLevel(0);
-      else if (hitRect(p.x, p.y, buttons.playL2)) loadLevel(1);
+      if (hitRect(p.x, p.y, buttons.menuPlay)) { playSound("click"); selectIndex = 0; gameState = STATE.LEVEL_SELECT; }
+      else if (hitRect(p.x, p.y, buttons.menuHow)) { playSound("click"); gameState = STATE.HOW_TO_PLAY; }
+      else if (hitRect(p.x, p.y, buttons.menuSound)) { soundEnabled = !soundEnabled; playSound("click"); }
+      return;
+    }
+
+    if (gameState === STATE.HOW_TO_PLAY) {
+      if (hitRect(p.x, p.y, buttons.howBack)) { playSound("click"); gameState = STATE.MENU; }
+      return;
+    }
+
+    if (gameState === STATE.LEVEL_SELECT) {
+      if (hitRect(p.x, p.y, buttons.selectL1)) { playSound("click"); loadLevel(0); }
+      else if (hitRect(p.x, p.y, buttons.selectL2)) {
+        if (progress.level1Won) { playSound("click"); loadLevel(1); }
+        else { playSound("error"); showPopup("Win Level 1 to unlock Level 2!", COLORS.danger, 2.0); }
+      } else if (hitRect(p.x, p.y, buttons.selectBack)) { playSound("click"); gameState = STATE.MENU; }
       return;
     }
 
@@ -565,9 +640,40 @@
       return;
     }
 
-    if (gameState === STATE.MENU && (evt.key === "Enter" || evt.key === " ")) {
-      evt.preventDefault();
-      loadLevel(0);
+    if (gameState === STATE.MENU) {
+      if (k === "arrowup" || k === "w") menuIndex = (menuIndex + 2) % 3;
+      else if (k === "arrowdown" || k === "s") menuIndex = (menuIndex + 1) % 3;
+      else if (evt.key === "Enter" || evt.key === " ") {
+        evt.preventDefault();
+        playSound("click");
+        if (menuIndex === 0) { selectIndex = 0; gameState = STATE.LEVEL_SELECT; }
+        else if (menuIndex === 1) gameState = STATE.HOW_TO_PLAY;
+        else soundEnabled = !soundEnabled;
+      }
+      return;
+    }
+
+    if (gameState === STATE.HOW_TO_PLAY) {
+      if (evt.key === "Escape" || evt.key === "Enter" || evt.key === " ") {
+        evt.preventDefault();
+        playSound("click");
+        gameState = STATE.MENU;
+      }
+      return;
+    }
+
+    if (gameState === STATE.LEVEL_SELECT) {
+      if (k === "arrowleft" || k === "a" || k === "arrowup" || k === "w") selectIndex = (selectIndex + 2) % 3;
+      else if (k === "arrowright" || k === "d" || k === "arrowdown" || k === "s") selectIndex = (selectIndex + 1) % 3;
+      else if (evt.key === "Escape") { playSound("click"); gameState = STATE.MENU; }
+      else if (evt.key === "Enter" || evt.key === " ") {
+        evt.preventDefault();
+        if (selectIndex === 0) { playSound("click"); loadLevel(0); }
+        else if (selectIndex === 1) {
+          if (progress.level1Won) { playSound("click"); loadLevel(1); }
+          else playSound("error");
+        } else { playSound("click"); gameState = STATE.MENU; }
+      }
       return;
     }
 
@@ -727,6 +833,12 @@
 
     if (noCratesLeft() && checkWinCondition()) {
       if (def.timed) score += Math.floor(timeLeft * 10);
+      var autoStars = getStarsForScore(score);
+      if (currentLevelIndex === 0) progress.level1Won = true;
+      if (autoStars > progress.stars[currentLevelIndex]) progress.stars[currentLevelIndex] = autoStars;
+      if (score > progress.bestScores[currentLevelIndex]) progress.bestScores[currentLevelIndex] = score;
+      saveProgress();
+      playSound("win");
       endReason = "All crates delivered and every minimum need is met!";
       gameState = STATE.WIN;
       return;
@@ -1285,26 +1397,112 @@
     ctx.fillStyle = "rgba(15, 25, 42, 0.92)";
     ctx.strokeStyle = "rgba(126, 168, 255, 0.45)";
     ctx.lineWidth = 2;
-    roundRect(160, 118, 640, 304, 16);
+    roundRect(180, 96, 600, 356, 16);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = "center";
     ctx.fillStyle = COLORS.depot;
     ctx.font = "bold 13px 'Segoe UI', sans-serif";
-    ctx.fillText("HTML5 CANVAS • DRONE DISPATCH", W / 2, 168);
+    ctx.fillText("HTML5 CANVAS • DRONE DISPATCH", W / 2, 144);
 
     ctx.fillStyle = COLORS.text;
     ctx.font = "bold 46px 'Segoe UI', sans-serif";
-    ctx.fillText("RESOURCE ALLOCATION", W / 2, 228);
+    ctx.fillText("RESOURCE ALLOCATION", W / 2, 200);
 
     ctx.fillStyle = COLORS.muted;
-    ctx.font = "15px 'Segoe UI', sans-serif";
-    ctx.fillText("Carry limited Energy, Water, and Food crates from the Depot.", W / 2, 268);
-    ctx.fillText("Stock covers every minimum need — never fills all stations.", W / 2, 294);
+    ctx.font = "13px 'Segoe UI', sans-serif";
+    ctx.fillText("Use Mouse or Arrows + Enter", W / 2, 232);
 
-    drawButton(buttons.playL1, buttons.playL1.label, COLORS.food, 16);
-    drawButton(buttons.playL2, buttons.playL2.label, COLORS.energy, 15);
+    buttons.menuSound.label = "SOUND: " + (soundEnabled ? "ON" : "OFF");
+    drawButton(buttons.menuPlay, buttons.menuPlay.label, menuIndex === 0 ? "#ffffff" : COLORS.food, 16);
+    drawButton(buttons.menuHow, buttons.menuHow.label, menuIndex === 1 ? "#ffffff" : COLORS.depot, 16);
+    drawButton(buttons.menuSound, buttons.menuSound.label, menuIndex === 2 ? "#ffffff" : COLORS.energy, 16);
+  }
+
+  function drawHowToPlay() {
+    drawBackground();
+    ctx.fillStyle = "rgba(8, 14, 24, 0.82)";
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = "rgba(15, 25, 42, 0.95)";
+    ctx.strokeStyle = COLORS.depot;
+    ctx.lineWidth = 2;
+    roundRect(170, 92, 620, 368, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "bold 30px 'Segoe UI', sans-serif";
+    ctx.fillText("HOW TO PLAY", W / 2, 142);
+
+    ctx.textAlign = "left";
+    ctx.font = "15px 'Segoe UI', sans-serif";
+    ctx.fillStyle = COLORS.text;
+    var lines = [
+      "• Move Drone: WASD / Arrow keys (or click to fly)",
+      "• Load at Depot: Press 1 (Energy), 2 (Water), 3 (Food) — max 3 crates",
+      "• Return Cargo: Press Q while at the Depot",
+      "• Deliver at Station: Press 1 / 2 / 3 (permanent, cannot be undone)",
+      "• Finish Level: Press F once every station's minimum (✓) is met",
+      "• Other Keys: P = Pause  •  R = Restart  •  H = Hitboxes  •  T = Skip Guide"
+    ];
+    for (var i = 0; i < lines.length; i++) {
+      ctx.fillText(lines[i], 210, 196 + i * 31);
+    }
+
+    drawButton(buttons.howBack, buttons.howBack.label, COLORS.depot, 15);
+  }
+
+  function drawLevelCard(rect, idx, title, desc, locked, selected) {
+    var hover = hitRect(hoverPos.x, hoverPos.y, rect);
+    ctx.fillStyle = locked ? "rgba(18, 26, 38, 0.88)" : ((hover || selected) ? "#1f3758" : "#15253b");
+    ctx.strokeStyle = locked ? "rgba(149, 170, 197, 0.35)" : ((hover || selected) ? "#ffffff" : COLORS.depot);
+    ctx.lineWidth = (hover || selected) ? 3 : 2;
+    roundRect(rect.x, rect.y, rect.w, rect.h, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = locked ? COLORS.muted : COLORS.text;
+    ctx.font = "bold 22px 'Segoe UI', sans-serif";
+    ctx.fillText(title, rect.x + rect.w / 2, rect.y + 42);
+
+    ctx.font = "12px 'Segoe UI', sans-serif";
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillText(desc, rect.x + rect.w / 2, rect.y + 68);
+
+    if (locked) {
+      ctx.fillStyle = COLORS.danger;
+      ctx.font = "bold 16px 'Segoe UI', sans-serif";
+      ctx.fillText("LOCKED — WIN LEVEL 1", rect.x + rect.w / 2, rect.y + 114);
+    } else {
+      var stCount = progress.stars[idx] || 0;
+      ctx.font = "bold 26px 'Segoe UI', sans-serif";
+      for (var s = 0; s < 3; s++) {
+        ctx.fillStyle = s < stCount ? COLORS.energy : "rgba(149, 170, 197, 0.28)";
+        ctx.fillText("★", rect.x + rect.w / 2 + (s - 1) * 34, rect.y + 108);
+      }
+      ctx.fillStyle = COLORS.text;
+      ctx.font = "bold 13px 'Segoe UI', sans-serif";
+      ctx.fillText("BEST SCORE: " + (progress.bestScores[idx] || 0), rect.x + rect.w / 2, rect.y + 140);
+    }
+  }
+
+  function drawLevelSelect() {
+    drawBackground();
+    ctx.fillStyle = "rgba(8, 14, 24, 0.8)";
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "bold 36px 'Segoe UI', sans-serif";
+    ctx.fillText("SELECT LEVEL", W / 2, 134);
+
+    drawLevelCard(buttons.selectL1, 0, "LEVEL 1", "Untimed Training • Open Arena", false, selectIndex === 0);
+    drawLevelCard(buttons.selectL2, 1, "LEVEL 2", "90 Seconds • Blockers", !progress.level1Won, selectIndex === 1);
+    drawButton(buttons.selectBack, buttons.selectBack.label, selectIndex === 2 ? "#ffffff" : COLORS.depot, 15);
   }
 
   function drawPauseOverlay() {
@@ -1474,6 +1672,14 @@
   function render() {
     if (gameState === STATE.MENU) {
       drawMenu();
+      return;
+    }
+    if (gameState === STATE.HOW_TO_PLAY) {
+      drawHowToPlay();
+      return;
+    }
+    if (gameState === STATE.LEVEL_SELECT) {
+      drawLevelSelect();
       return;
     }
 
