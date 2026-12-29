@@ -179,6 +179,37 @@
     spawnText(drone.x, drone.y - 26, "+1 " + type.toUpperCase(), RESOURCE_META[type].color);
   }
 
+  function returnCargo() {
+    if (gameState !== STATE.PLAYING) return;
+    if (drone.cargo.length === 0) {
+      spawnText(drone.x, drone.y - 24, "NO CARGO TO RETURN", COLORS.muted);
+      return;
+    }
+    if (!isNearDepot()) {
+      spawnText(drone.x, drone.y - 24, "FLY TO DEPOT TO RETURN", COLORS.danger);
+      return;
+    }
+    var returned = drone.cargo.length;
+    for (var i = 0; i < returned; i++) {
+      var type = drone.cargo[i];
+      depot.stock[type] += 1;
+    }
+    drone.cargo = [];
+    spawnBurst(depot.x, depot.y, COLORS.depot, 10);
+    spawnText(depot.x, depot.y - 54, "RETURNED " + returned + " CRATE(S)", COLORS.depot);
+  }
+
+  function finishLevel() {
+    if (gameState !== STATE.PLAYING) return;
+    var def = LEVELS[currentLevelIndex];
+    if (checkWinCondition()) {
+      if (def.timed) score += Math.floor(timeLeft * 10);
+      gameState = STATE.WIN;
+    } else {
+      gameState = STATE.LOSE;
+    }
+  }
+
   function checkDeliveries() {
     for (var i = 0; i < stations.length; i++) {
       var st = stations[i];
@@ -325,9 +356,14 @@
   });
 
   window.addEventListener("keydown", function (evt) {
-    keys[evt.key.toLowerCase()] = true;
+    var k = evt.key.toLowerCase();
+    if (k === "arrowup" || k === "arrowdown" || k === "arrowleft" || k === "arrowright" || k === " ") {
+      evt.preventDefault();
+    }
 
-    if (evt.key === "Escape" || evt.key.toLowerCase() === "p") {
+    keys[k] = true;
+
+    if (evt.key === "Escape" || k === "p") {
       if (gameState === STATE.PLAYING) gameState = STATE.PAUSED;
       else if (gameState === STATE.PAUSED) gameState = STATE.PLAYING;
       return;
@@ -345,7 +381,7 @@
       return;
     }
 
-    if (gameState === STATE.LOSE && (evt.key === "Enter" || evt.key === " " || evt.key.toLowerCase() === "r")) {
+    if (gameState === STATE.LOSE && (evt.key === "Enter" || evt.key === " " || k === "r")) {
       evt.preventDefault();
       loadLevel(currentLevelIndex);
       return;
@@ -356,10 +392,16 @@
     if (evt.key === "1") tryLoadCrate("energy");
     else if (evt.key === "2") tryLoadCrate("water");
     else if (evt.key === "3") tryLoadCrate("food");
+    else if (k === "q") returnCargo();
+    else if (k === "f") finishLevel();
   });
 
   window.addEventListener("keyup", function (evt) {
     keys[evt.key.toLowerCase()] = false;
+  });
+
+  window.addEventListener("blur", function () {
+    keys = {};
   });
 
   function update(dt) {
@@ -677,8 +719,8 @@
     ctx.fillText(def.name, 20, 26);
 
     ctx.fillStyle = COLORS.muted;
-    ctx.font = "12px 'Segoe UI', sans-serif";
-    ctx.fillText("WASD / Arrows / Click to fly  •  1/2/3 near Depot to load", 20, 44);
+    ctx.font = "11px 'Segoe UI', sans-serif";
+    ctx.fillText("WASD/Arrows move • 1/2/3 load • Q return • F finish • P pause", 20, 44);
 
     // Timer / Untimed
     ctx.textAlign = "center";
