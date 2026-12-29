@@ -7,265 +7,216 @@
   var W = 960;
   var H = 540;
 
+  var STATE = {
+    MENU: "menu",
+    PLAYING: "playing",
+    PAUSED: "paused",
+    WIN: "win",
+    LOSE: "lose"
+  };
+
   var COLORS = {
     bg: "#0d1522",
     grid: "rgba(96, 134, 180, 0.08)",
-    panel: "rgba(14, 24, 39, 0.9)",
-    border: "rgba(130, 170, 218, 0.3)",
-    text: "#e9f1fc",
+    panel: "rgba(12, 21, 35, 0.92)",
+    border: "rgba(128, 168, 218, 0.3)",
+    text: "#eaf2fd",
     muted: "#95aac5",
     energy: "#f7c948",
-    ore: "#ff8c5a",
     water: "#4fd1e8",
-    core: "#8ef5a8",
+    food: "#8ef5a8",
+    depot: "#7ea8ff",
     danger: "#ff5c72",
-    hq: "#7ea8ff"
+    blocker: "#2a3b55",
+    blockerStroke: "#4d678c"
   };
 
-  var STATE = {
-    TITLE: "title",
-    PLAYING: "playing",
-    GAMEOVER: "gameover"
+  var RESOURCE_META = {
+    energy: { label: "ENERGY", key: "1", color: COLORS.energy },
+    water: { label: "WATER", key: "2", color: COLORS.water },
+    food: { label: "FOOD", key: "3", color: COLORS.food }
   };
 
-  var gameState = STATE.TITLE;
+  var LEVELS = [
+    {
+      number: 1,
+      name: "LEVEL 1 — TRAINING",
+      subtitle: "Untimed • Open Arena • Deliver minimums to all 3 stations",
+      timed: false,
+      timeLimit: 0,
+      depotStock: { energy: 4, water: 4, food: 4 },
+      stations: [
+        { id: "energy", name: "SOLAR RELAY", type: "energy", x: 185, y: 170, r: 42, have: 0, min: 3, max: 5 },
+        { id: "water", name: "HYDRO HUB", type: "water", x: 775, y: 170, r: 42, have: 0, min: 3, max: 5 },
+        { id: "food", name: "BIO DOME", type: "food", x: 480, y: 405, r: 42, have: 0, min: 3, max: 5 }
+      ],
+      blockers: []
+    },
+    {
+      number: 2,
+      name: "LEVEL 2 — TIMED BLOCKERS",
+      subtitle: "90 Seconds • Navigate blockers • Balance limited stock",
+      timed: true,
+      timeLimit: 90,
+      depotStock: { energy: 4, water: 4, food: 4 },
+      stations: [
+        { id: "energy", name: "SOLAR RELAY", type: "energy", x: 155, y: 155, r: 40, have: 0, min: 3, max: 6 },
+        { id: "water", name: "HYDRO HUB", type: "water", x: 805, y: 155, r: 40, have: 0, min: 3, max: 6 },
+        { id: "food", name: "BIO DOME", type: "food", x: 480, y: 412, r: 40, have: 0, min: 3, max: 6 }
+      ],
+      blockers: [
+        { x: 265, y: 130, w: 34, h: 170 },
+        { x: 661, y: 130, w: 34, h: 170 },
+        { x: 350, y: 318, w: 100, h: 28 },
+        { x: 510, y: 318, w: 100, h: 28 }
+      ]
+    }
+  ];
+
+  var gameState = STATE.MENU;
+  var currentLevelIndex = 0;
   var lastTime = 0;
   var elapsed = 0;
   var hoverPos = { x: -1, y: -1 };
+  var keys = {};
 
-  var buttons = {
-    play: { x: 390, y: 342, w: 180, h: 48, label: "PLAY" },
-    restart: { x: 380, y: 368, w: 200, h: 48, label: "PLAY AGAIN" },
-    buyDrone: { x: 742, y: 472, w: 196, h: 46 }
-  };
-
-  var hq = { x: 480, y: 282, r: 42 };
-
-  var nodes = [];
-  var drones = [];
+  var depot = { x: 480, y: 205, r: 46, stock: { energy: 0, water: 0, food: 0 } };
+  var drone = { x: 480, y: 268, r: 15, speed: 225, maxCargo: 3, cargo: [], target: null };
+  var stations = [];
+  var blockers = [];
+  var timeLeft = 0;
+  var score = 0;
   var particles = [];
   var floatingTexts = [];
-  var resources = {};
-  var demand = {};
-  var totalDrones = 6;
-  var peakDrones = 6;
-  var score = 0;
-  var stability = 100;
-  var wave = 1;
-  var waveTimer = 0;
-  var waveDuration = 22;
-  var eventBanner = "";
-  var eventTimer = 0;
-  var activeCrisis = null;
+  var levelHint = "";
+  var hintTimer = 0;
 
-  function createInitialNodes() {
-    return [
-      {
-        id: "energy",
-        name: "SOLAR ARRAY",
-        short: "ENERGY",
-        key: "1",
-        x: 200,
-        y: 175,
-        r: 44,
-        color: COLORS.energy,
-        assigned: 2,
-        rate: 2.2,
-        pulse: 0
-      },
-      {
-        id: "ore",
-        name: "ORE MINE",
-        short: "ORE",
-        key: "2",
-        x: 760,
-        y: 175,
-        r: 44,
-        color: COLORS.ore,
-        assigned: 2,
-        rate: 1.9,
-        pulse: 0
-      },
-      {
-        id: "water",
-        name: "WATER PUMP",
-        short: "WATER",
-        key: "3",
-        x: 200,
-        y: 390,
-        r: 44,
-        color: COLORS.water,
-        assigned: 1,
-        rate: 2.1,
-        pulse: 0
-      },
-      {
-        id: "core",
-        name: "CORE LAB",
-        short: "CORES",
-        key: "4",
-        x: 760,
-        y: 390,
-        r: 44,
-        color: COLORS.core,
-        assigned: 1,
-        rate: 1.0,
-        pulse: 0
-      }
-    ];
-  }
+  var buttons = {
+    playL1: { x: 295, y: 332, w: 170, h: 46, label: "LEVEL 1" },
+    playL2: { x: 495, y: 332, w: 170, h: 46, label: "LEVEL 2 (90s)" },
+    resume: { x: 380, y: 230, w: 200, h: 44, label: "RESUME" },
+    restartPause: { x: 380, y: 286, w: 200, h: 44, label: "RESTART" },
+    menuPause: { x: 380, y: 342, w: 200, h: 44, label: "MAIN MENU" },
+    nextLevel: { x: 380, y: 300, w: 200, h: 46, label: "NEXT LEVEL" },
+    retry: { x: 380, y: 300, w: 200, h: 46, label: "RETRY LEVEL" },
+    toMenu: { x: 380, y: 358, w: 200, h: 42, label: "MAIN MENU" },
+    pauseHud: { x: 862, y: 12, w: 80, h: 32, label: "PAUSE" },
+    loadEnergy: { x: 540, y: 478, w: 120, h: 44 },
+    loadWater: { x: 672, y: 478, w: 120, h: 44 },
+    loadFood: { x: 804, y: 478, w: 120, h: 44 }
+  };
 
-  function initTitleBackdrop() {
-    nodes = createInitialNodes();
-    drones = [];
-    for (var i = 0; i < 8; i++) {
-      var n = nodes[i % nodes.length];
-      drones.push({
-        nodeIndex: i % nodes.length,
-        t: (i * 0.27) % 1,
-        dir: i % 2 === 0 ? 1 : -1,
-        speed: 0.26 + (i % 3) * 0.06,
-        carrying: i % 2 === 1,
-        color: n.color
+  function loadLevel(index) {
+    currentLevelIndex = index;
+    var def = LEVELS[index];
+
+    depot.stock = {
+      energy: def.depotStock.energy,
+      water: def.depotStock.water,
+      food: def.depotStock.food
+    };
+
+    stations = [];
+    for (var i = 0; i < def.stations.length; i++) {
+      var s = def.stations[i];
+      stations.push({
+        id: s.id,
+        name: s.name,
+        type: s.type,
+        x: s.x,
+        y: s.y,
+        r: s.r,
+        have: s.have,
+        min: s.min,
+        max: s.max,
+        pulse: 0
       });
     }
-  }
 
-  function resetGame() {
-    nodes = createInitialNodes();
-    resources = {
-      energy: 40,
-      ore: 30,
-      water: 40
-    };
-    demand = {
-      energy: 1.4,
-      ore: 1.0,
-      water: 1.2
-    };
-    totalDrones = 6;
-    peakDrones = 6;
+    blockers = [];
+    for (var b = 0; b < def.blockers.length; b++) {
+      var bl = def.blockers[b];
+      blockers.push({ x: bl.x, y: bl.y, w: bl.w, h: bl.h });
+    }
+
+    drone.x = depot.x;
+    drone.y = depot.y + depot.r + 22;
+    drone.cargo = [];
+    drone.target = null;
+
+    timeLeft = def.timed ? def.timeLimit : 0;
     score = 0;
-    stability = 100;
-    wave = 1;
-    waveTimer = waveDuration;
-    eventBanner = "Allocate drones to stay above demand!";
-    eventTimer = 4.0;
-    activeCrisis = null;
     particles = [];
     floatingTexts = [];
-    rebuildDrones();
+    levelHint = def.subtitle;
+    hintTimer = 4.5;
+    gameState = STATE.PLAYING;
   }
 
-  function getAssignedCount() {
-    var sum = 0;
-    for (var i = 0; i < nodes.length; i++) {
-      sum += nodes[i].assigned;
-    }
-    return sum;
+  function isNearDepot() {
+    var dx = drone.x - depot.x;
+    var dy = drone.y - depot.y;
+    return Math.sqrt(dx * dx + dy * dy) <= depot.r + drone.r + 48;
   }
 
-  function getIdleDrones() {
-    return totalDrones - getAssignedCount();
-  }
-
-  function getDroneCost() {
-    return {
-      ore: 18 + (totalDrones - 6) * 8,
-      energy: 15 + (totalDrones - 6) * 6
-    };
-  }
-
-  function rebuildDrones() {
-    drones = [];
-    for (var i = 0; i < nodes.length; i++) {
-      var n = nodes[i];
-      for (var d = 0; d < n.assigned; d++) {
-        drones.push({
-          nodeIndex: i,
-          t: Math.random(),
-          dir: Math.random() < 0.5 ? 1 : -1,
-          speed: 0.42 + Math.random() * 0.14,
-          carrying: false,
-          color: n.color
-        });
-      }
-    }
-  }
-
-  function syncDroneCountForNode(nodeIndex) {
-    var target = nodes[nodeIndex].assigned;
-    var existing = [];
-    for (var i = 0; i < drones.length; i++) {
-      if (drones[i].nodeIndex === nodeIndex) existing.push(i);
-    }
-    while (existing.length < target) {
-      drones.push({
-        nodeIndex: nodeIndex,
-        t: 0,
-        dir: 1,
-        speed: 0.42 + Math.random() * 0.14,
-        carrying: false,
-        color: nodes[nodeIndex].color
-      });
-      existing.push(drones.length - 1);
-    }
-    while (existing.length > target) {
-      var idx = existing.pop();
-      drones.splice(idx, 1);
-    }
-  }
-
-  function assignDrone(nodeIndex, delta) {
+  function tryLoadCrate(type) {
     if (gameState !== STATE.PLAYING) return;
-    var node = nodes[nodeIndex];
-    if (!node) return;
+    if (!isNearDepot()) {
+      spawnText(drone.x, drone.y - 24, "FLY TO DEPOT TO LOAD", COLORS.danger);
+      return;
+    }
+    if (drone.cargo.length >= drone.maxCargo) {
+      spawnText(drone.x, drone.y - 24, "CARGO FULL (3/3)", COLORS.danger);
+      return;
+    }
+    if (depot.stock[type] <= 0) {
+      spawnText(depot.x, depot.y - 56, "OUT OF " + type.toUpperCase(), COLORS.danger);
+      return;
+    }
+    depot.stock[type] -= 1;
+    drone.cargo.push(type);
+    spawnBurst(depot.x, depot.y, RESOURCE_META[type].color, 8);
+    spawnText(drone.x, drone.y - 26, "+1 " + type.toUpperCase(), RESOURCE_META[type].color);
+  }
 
-    if (delta > 0) {
-      if (getIdleDrones() > 0) {
-        node.assigned += 1;
-        node.pulse = 1;
-        syncDroneCountForNode(nodeIndex);
-        spawnText(node.x, node.y - 54, "+1 DRONE", node.color);
-      } else {
-        spawnText(hq.x, hq.y - 52, "NO IDLE DRONES", COLORS.danger);
-      }
-    } else if (delta < 0) {
-      if (node.assigned > 0) {
-        node.assigned -= 1;
-        node.pulse = 0.7;
-        syncDroneCountForNode(nodeIndex);
-        spawnText(node.x, node.y - 54, "-1 DRONE", COLORS.muted);
+  function checkDeliveries() {
+    for (var i = 0; i < stations.length; i++) {
+      var st = stations[i];
+      var dx = drone.x - st.x;
+      var dy = drone.y - st.y;
+      if (Math.sqrt(dx * dx + dy * dy) <= st.r + drone.r + 12) {
+        for (var c = drone.cargo.length - 1; c >= 0; c--) {
+          if (drone.cargo[c] === st.type && st.have < st.max) {
+            drone.cargo.splice(c, 1);
+            st.have += 1;
+            st.pulse = 1;
+            score += st.have <= st.min ? 100 : 40;
+            spawnBurst(st.x, st.y, RESOURCE_META[st.type].color, 12);
+            spawnText(st.x, st.y - 50, "DELIVERED " + st.type.toUpperCase(), RESOURCE_META[st.type].color);
+          }
+        }
       }
     }
   }
 
-  function buyDrone() {
-    if (gameState !== STATE.PLAYING) return;
-    var cost = getDroneCost();
-    if (resources.ore >= cost.ore && resources.energy >= cost.energy) {
-      resources.ore -= cost.ore;
-      resources.energy -= cost.energy;
-      totalDrones += 1;
-      if (totalDrones > peakDrones) peakDrones = totalDrones;
-      spawnBurst(hq.x, hq.y, COLORS.hq, 16);
-      spawnText(hq.x, hq.y - 56, "+1 WORKER DRONE!", COLORS.core);
-    } else {
-      spawnText(hq.x, hq.y - 56, "NEED ORE & ENERGY", COLORS.danger);
+  function checkWinCondition() {
+    for (var i = 0; i < stations.length; i++) {
+      if (stations[i].have < stations[i].min) return false;
     }
+    return true;
   }
 
   function spawnBurst(x, y, color, count) {
     for (var i = 0; i < count; i++) {
       var ang = Math.random() * Math.PI * 2;
-      var spd = 25 + Math.random() * 85;
+      var spd = 30 + Math.random() * 75;
       particles.push({
         x: x,
         y: y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        life: 0.45 + Math.random() * 0.35,
-        maxLife: 0.8,
+        life: 0.4 + Math.random() * 0.35,
+        maxLife: 0.75,
         r: 2 + Math.random() * 2.5,
         color: color
       });
@@ -283,29 +234,21 @@
     });
   }
 
-  function triggerWaveEvent() {
-    wave += 1;
-    waveTimer = Math.max(14, waveDuration - wave * 0.8);
-
-    // Base demand scales slowly each wave
-    demand.energy += 0.45;
-    demand.ore += 0.38;
-    demand.water += 0.42;
-
-    var events = [
-      { id: "energy", text: "SOLAR STORM: Energy demand spiked!", bonus: 1.4 },
-      { id: "ore", text: "HULL DAMAGE: Ore demand spiked!", bonus: 1.3 },
-      { id: "water", text: "HEAT WAVE: Water demand spiked!", bonus: 1.4 }
-    ];
-    var pick = events[Math.floor(Math.random() * events.length)];
-    activeCrisis = {
-      id: pick.id,
-      timer: 10,
-      bonus: pick.bonus
-    };
-    eventBanner = "WAVE " + wave + " — " + pick.text;
-    eventTimer = 5.5;
-    spawnText(hq.x, hq.y - 68, "WAVE " + wave, COLORS.energy);
+  function resolveCircleRect(cx, cy, cr, rect) {
+    var closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+    var closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+    var dx = cx - closestX;
+    var dy = cy - closestY;
+    var distSq = dx * dx + dy * dy;
+    if (distSq < cr * cr) {
+      var dist = Math.sqrt(distSq);
+      if (dist > 0.0001) {
+        var overlap = cr - dist;
+        return { x: cx + (dx / dist) * overlap, y: cy + (dy / dist) * overlap };
+      }
+      return { x: cx, y: rect.y - cr };
+    }
+    return { x: cx, y: cy };
   }
 
   function getCanvasCoords(evt) {
@@ -320,187 +263,170 @@
     return px >= rect.x && px <= rect.x + rect.w && py >= rect.y && py <= rect.y + rect.h;
   }
 
-  function getNodeButtonRects(node) {
-    return {
-      minus: { x: node.x - 42, y: node.y + 52, w: 26, h: 24 },
-      plus: { x: node.x + 16, y: node.y + 52, w: 26, h: 24 }
-    };
-  }
-
   canvas.addEventListener("mousemove", function (evt) {
     hoverPos = getCanvasCoords(evt);
-  });
-
-  canvas.addEventListener("contextmenu", function (evt) {
-    evt.preventDefault();
-    if (gameState !== STATE.PLAYING) return;
-    var p = getCanvasCoords(evt);
-    for (var i = 0; i < nodes.length; i++) {
-      var n = nodes[i];
-      var dx = p.x - n.x;
-      var dy = p.y - n.y;
-      if (dx * dx + dy * dy <= (n.r + 12) * (n.r + 12)) {
-        assignDrone(i, -1);
-        return;
-      }
-    }
   });
 
   canvas.addEventListener("click", function (evt) {
     var p = getCanvasCoords(evt);
 
-    if (gameState === STATE.TITLE) {
-      if (hitRect(p.x, p.y, buttons.play)) {
-        resetGame();
-        gameState = STATE.PLAYING;
+    if (gameState === STATE.MENU) {
+      if (hitRect(p.x, p.y, buttons.playL1)) loadLevel(0);
+      else if (hitRect(p.x, p.y, buttons.playL2)) loadLevel(1);
+      return;
+    }
+
+    if (gameState === STATE.PAUSED) {
+      if (hitRect(p.x, p.y, buttons.resume)) gameState = STATE.PLAYING;
+      else if (hitRect(p.x, p.y, buttons.restartPause)) loadLevel(currentLevelIndex);
+      else if (hitRect(p.x, p.y, buttons.menuPause)) gameState = STATE.MENU;
+      return;
+    }
+
+    if (gameState === STATE.WIN) {
+      if (currentLevelIndex === 0 && hitRect(p.x, p.y, buttons.nextLevel)) {
+        loadLevel(1);
+      } else if (hitRect(p.x, p.y, buttons.retry)) {
+        loadLevel(currentLevelIndex);
+      } else if (hitRect(p.x, p.y, buttons.toMenu)) {
+        gameState = STATE.MENU;
       }
       return;
     }
 
-    if (gameState === STATE.GAMEOVER) {
-      if (hitRect(p.x, p.y, buttons.restart)) {
-        resetGame();
-        gameState = STATE.PLAYING;
-      }
+    if (gameState === STATE.LOSE) {
+      if (hitRect(p.x, p.y, buttons.retry)) loadLevel(currentLevelIndex);
+      else if (hitRect(p.x, p.y, buttons.toMenu)) gameState = STATE.MENU;
       return;
     }
 
-    if (hitRect(p.x, p.y, buttons.buyDrone)) {
-      buyDrone();
+    // Playing state clicks
+    if (hitRect(p.x, p.y, buttons.pauseHud)) {
+      gameState = STATE.PAUSED;
+      return;
+    }
+    if (hitRect(p.x, p.y, buttons.loadEnergy)) {
+      tryLoadCrate("energy");
+      return;
+    }
+    if (hitRect(p.x, p.y, buttons.loadWater)) {
+      tryLoadCrate("water");
+      return;
+    }
+    if (hitRect(p.x, p.y, buttons.loadFood)) {
+      tryLoadCrate("food");
       return;
     }
 
-    for (var i = 0; i < nodes.length; i++) {
-      var n = nodes[i];
-      var rects = getNodeButtonRects(n);
-      if (hitRect(p.x, p.y, rects.minus)) {
-        assignDrone(i, -1);
-        return;
-      }
-      if (hitRect(p.x, p.y, rects.plus)) {
-        assignDrone(i, 1);
-        return;
-      }
-      var dx = p.x - n.x;
-      var dy = p.y - n.y;
-      if (dx * dx + dy * dy <= (n.r + 8) * (n.r + 8)) {
-        assignDrone(i, 1);
-        return;
-      }
+    // Click-to-move target inside arena
+    if (p.y > 60 && p.y < 462) {
+      drone.target = { x: p.x, y: p.y };
     }
   });
 
   window.addEventListener("keydown", function (evt) {
-    if (gameState === STATE.TITLE && (evt.key === "Enter" || evt.key === " ")) {
-      evt.preventDefault();
-      resetGame();
-      gameState = STATE.PLAYING;
+    keys[evt.key.toLowerCase()] = true;
+
+    if (evt.key === "Escape" || evt.key.toLowerCase() === "p") {
+      if (gameState === STATE.PLAYING) gameState = STATE.PAUSED;
+      else if (gameState === STATE.PAUSED) gameState = STATE.PLAYING;
       return;
     }
-    if (gameState === STATE.GAMEOVER && (evt.key === "Enter" || evt.key === " " || evt.key === "r" || evt.key === "R")) {
+
+    if (gameState === STATE.MENU && (evt.key === "Enter" || evt.key === " ")) {
       evt.preventDefault();
-      resetGame();
-      gameState = STATE.PLAYING;
+      loadLevel(0);
       return;
     }
+
+    if (gameState === STATE.WIN && (evt.key === "Enter" || evt.key === " ")) {
+      evt.preventDefault();
+      loadLevel(currentLevelIndex === 0 ? 1 : 0);
+      return;
+    }
+
+    if (gameState === STATE.LOSE && (evt.key === "Enter" || evt.key === " " || evt.key.toLowerCase() === "r")) {
+      evt.preventDefault();
+      loadLevel(currentLevelIndex);
+      return;
+    }
+
     if (gameState !== STATE.PLAYING) return;
 
-    if (evt.key === "1") assignDrone(0, evt.shiftKey ? -1 : 1);
-    else if (evt.key === "2") assignDrone(1, evt.shiftKey ? -1 : 1);
-    else if (evt.key === "3") assignDrone(2, evt.shiftKey ? -1 : 1);
-    else if (evt.key === "4") assignDrone(3, evt.shiftKey ? -1 : 1);
-    else if (evt.key === "b" || evt.key === "B") buyDrone();
+    if (evt.key === "1") tryLoadCrate("energy");
+    else if (evt.key === "2") tryLoadCrate("water");
+    else if (evt.key === "3") tryLoadCrate("food");
+  });
+
+  window.addEventListener("keyup", function (evt) {
+    keys[evt.key.toLowerCase()] = false;
   });
 
   function update(dt) {
     elapsed += dt;
-
-    // Update drones for both Title backdrop and Gameplay
-    for (var i = 0; i < drones.length; i++) {
-      var dr = drones[i];
-      dr.t += dr.dir * dr.speed * dt;
-      if (dr.t >= 1) {
-        dr.t = 1;
-        dr.dir = -1;
-        dr.carrying = true;
-        if (gameState === STATE.PLAYING) {
-          var node = nodes[dr.nodeIndex];
-          node.pulse = Math.max(node.pulse, 0.45);
-          spawnBurst(node.x, node.y, node.color, 4);
-        }
-      } else if (dr.t <= 0) {
-        dr.t = 0;
-        dr.dir = 1;
-        dr.carrying = false;
-        if (gameState === STATE.PLAYING) {
-          var srcNode = nodes[dr.nodeIndex];
-          spawnBurst(hq.x, hq.y, srcNode.color, 5);
-        }
-      }
-    }
-
     if (gameState !== STATE.PLAYING) return;
 
-    // Wave timer
-    waveTimer -= dt;
-    if (waveTimer <= 0) {
-      triggerWaveEvent();
-    }
-    if (eventTimer > 0) {
-      eventTimer -= dt;
-    }
-    if (activeCrisis) {
-      activeCrisis.timer -= dt;
-      if (activeCrisis.timer <= 0) {
-        activeCrisis = null;
+    var def = LEVELS[currentLevelIndex];
+    if (hintTimer > 0) hintTimer -= dt;
+
+    // Timer for Level 2
+    if (def.timed) {
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        gameState = STATE.LOSE;
+        return;
       }
     }
 
-    // Production from assigned drones
-    for (var nIdx = 0; nIdx < nodes.length; nIdx++) {
-      var nd = nodes[nIdx];
-      if (nd.pulse > 0) nd.pulse = Math.max(0, nd.pulse - dt * 2.2);
+    // Drone movement (keyboard overrides click target)
+    var mx = 0;
+    var my = 0;
+    if (keys["arrowleft"] || keys["a"]) mx -= 1;
+    if (keys["arrowright"] || keys["d"]) mx += 1;
+    if (keys["arrowup"] || keys["w"]) my -= 1;
+    if (keys["arrowdown"] || keys["s"]) my += 1;
 
-      if (nd.id === "core") {
-        if (nd.assigned > 0) {
-          var consumeE = nd.assigned * 0.9 * dt;
-          var consumeO = nd.assigned * 0.7 * dt;
-          var consumeW = nd.assigned * 0.7 * dt;
-          if (resources.energy >= consumeE && resources.ore >= consumeO && resources.water >= consumeW) {
-            resources.energy -= consumeE;
-            resources.ore -= consumeO;
-            resources.water -= consumeW;
-            score += nd.assigned * 12 * dt;
-          }
-        }
+    if (mx !== 0 || my !== 0) {
+      drone.target = null;
+      var len = Math.sqrt(mx * mx + my * my);
+      drone.x += (mx / len) * drone.speed * dt;
+      drone.y += (my / len) * drone.speed * dt;
+    } else if (drone.target) {
+      var tx = drone.target.x - drone.x;
+      var ty = drone.target.y - drone.y;
+      var dist = Math.sqrt(tx * tx + ty * ty);
+      if (dist > 6) {
+        var step = Math.min(dist, drone.speed * dt);
+        drone.x += (tx / dist) * step;
+        drone.y += (ty / dist) * step;
       } else {
-        resources[nd.id] += nd.assigned * nd.rate * dt;
+        drone.target = null;
       }
     }
 
-    // Demand drain
-    var deficit = false;
-    var keys = ["energy", "ore", "water"];
-    for (var k = 0; k < keys.length; k++) {
-      var id = keys[k];
-      var extra = activeCrisis && activeCrisis.id === id ? activeCrisis.bonus : 0;
-      resources[id] -= (demand[id] + extra) * dt;
-      if (resources[id] <= 0) {
-        resources[id] = 0;
-        deficit = true;
-      }
-      if (resources[id] > 999) resources[id] = 999;
+    // Arena bounds
+    drone.x = Math.max(drone.r + 10, Math.min(W - drone.r - 10, drone.x));
+    drone.y = Math.max(60 + drone.r + 6, Math.min(462 - drone.r - 6, drone.y));
+
+    // Blocker collisions (Level 2)
+    for (var b = 0; b < blockers.length; b++) {
+      var fixed = resolveCircleRect(drone.x, drone.y, drone.r, blockers[b]);
+      drone.x = fixed.x;
+      drone.y = fixed.y;
     }
 
-    // Passive score for staying stable
-    if (!deficit) {
-      score += (2 + wave * 0.5) * dt;
-      stability = Math.min(100, stability + 2.5 * dt);
-    } else {
-      stability = Math.max(0, stability - 11.5 * dt);
-      if (stability <= 0) {
-        gameState = STATE.GAMEOVER;
-      }
+    // Station pulses
+    for (var i = 0; i < stations.length; i++) {
+      if (stations[i].pulse > 0) stations[i].pulse = Math.max(0, stations[i].pulse - dt * 2.5);
+    }
+
+    checkDeliveries();
+
+    if (checkWinCondition()) {
+      if (def.timed) score += Math.floor(timeLeft * 10);
+      gameState = STATE.WIN;
+      return;
     }
 
     // Particles
@@ -508,8 +434,8 @@
       var pt = particles[p];
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
-      pt.vx *= 0.95;
-      pt.vy *= 0.95;
+      pt.vx *= 0.94;
+      pt.vy *= 0.94;
       pt.life -= dt;
       if (pt.life <= 0) particles.splice(p, 1);
     }
@@ -527,7 +453,6 @@
     ctx.fillStyle = COLORS.bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle radar grid
     ctx.strokeStyle = COLORS.grid;
     ctx.lineWidth = 1;
     for (var x = 0; x <= W; x += 40) {
@@ -542,281 +467,172 @@
       ctx.lineTo(W, y);
       ctx.stroke();
     }
-
-    // Soft radial glow around HQ
-    var g = ctx.createRadialGradient(hq.x, hq.y, 12, hq.x, hq.y, 260);
-    g.addColorStop(0, "rgba(126, 168, 255, 0.14)");
-    g.addColorStop(1, "rgba(126, 168, 255, 0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
   }
 
-  function drawLinks() {
-    for (var i = 0; i < nodes.length; i++) {
-      var n = nodes[i];
-      ctx.save();
-      ctx.strokeStyle = n.assigned > 0 ? hexToRgba(n.color, 0.45) : "rgba(130, 160, 196, 0.2)";
-      ctx.lineWidth = n.assigned > 0 ? 2.5 : 1.5;
-      ctx.setLineDash([7, 7]);
-      ctx.lineDashOffset = -elapsed * (n.assigned > 0 ? 32 : 8);
-      ctx.beginPath();
-      ctx.moveTo(hq.x, hq.y);
-      ctx.lineTo(n.x, n.y);
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-
-  function drawDrones() {
-    for (var i = 0; i < drones.length; i++) {
-      var dr = drones[i];
-      var n = nodes[dr.nodeIndex];
-      var x = hq.x + (n.x - hq.x) * dr.t;
-      var y = hq.y + (n.y - hq.y) * dr.t;
-
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.fillStyle = dr.carrying ? dr.color : "#dbe8fb";
-      ctx.shadowColor = dr.carrying ? dr.color : COLORS.hq;
-      ctx.shadowBlur = dr.carrying ? 10 : 4;
-      ctx.beginPath();
-      ctx.arc(0, 0, dr.carrying ? 5.2 : 3.8, 0, Math.PI * 2);
+  function drawBlockers() {
+    for (var i = 0; i < blockers.length; i++) {
+      var bl = blockers[i];
+      ctx.fillStyle = COLORS.blocker;
+      ctx.strokeStyle = COLORS.blockerStroke;
+      ctx.lineWidth = 2;
+      roundRect(bl.x, bl.y, bl.w, bl.h, 6);
       ctx.fill();
-      ctx.restore();
+      ctx.stroke();
+
+      // Hazard stripe accent
+      ctx.fillStyle = "rgba(255, 92, 114, 0.28)";
+      ctx.fillRect(bl.x + 4, bl.y + 4, bl.w - 8, 5);
     }
   }
 
-  function drawHQ() {
+  function drawDepot() {
+    var near = gameState === STATE.PLAYING && isNearDepot();
+
     ctx.save();
-    ctx.translate(hq.x, hq.y);
+    ctx.translate(depot.x, depot.y);
 
-    // Outer rotating ring
-    ctx.strokeStyle = "rgba(126, 168, 255, 0.45)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, hq.r + 10, elapsed * 0.4, elapsed * 0.4 + Math.PI * 1.4);
-    ctx.stroke();
+    if (near) {
+      ctx.strokeStyle = "rgba(126, 168, 255, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, depot.r + 22, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
-    // Base hexagon
-    ctx.fillStyle = "#16243a";
-    ctx.strokeStyle = COLORS.hq;
+    ctx.fillStyle = "#162640";
+    ctx.strokeStyle = COLORS.depot;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    for (var i = 0; i < 6; i++) {
-      var ang = (Math.PI / 3) * i - Math.PI / 6;
-      var px = Math.cos(ang) * hq.r;
-      var py = Math.sin(ang) * hq.r;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
+    ctx.arc(0, 0, depot.r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = COLORS.text;
-    ctx.font = "bold 14px 'Segoe UI', sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("HQ DEPOT", 0, -4);
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "bold 13px 'Segoe UI', sans-serif";
+    ctx.fillText("DEPOT", 0, -14);
 
-    ctx.fillStyle = COLORS.hq;
-    ctx.font = "bold 12px 'Segoe UI', sans-serif";
-    var idle = gameState === STATE.PLAYING ? getIdleDrones() : 0;
-    ctx.fillText(gameState === STATE.PLAYING ? "IDLE: " + idle : "ONLINE", 0, 15);
+    ctx.font = "bold 11px 'Segoe UI', sans-serif";
+    ctx.fillStyle = COLORS.energy;
+    ctx.fillText("E:" + depot.stock.energy, -24, 12);
+    ctx.fillStyle = COLORS.water;
+    ctx.fillText("W:" + depot.stock.water, 0, 12);
+    ctx.fillStyle = COLORS.food;
+    ctx.fillText("F:" + depot.stock.food, 24, 12);
+
+    ctx.fillStyle = COLORS.muted;
+    ctx.font = "10px 'Segoe UI', sans-serif";
+    ctx.fillText(near ? "PRESS 1 / 2 / 3" : "STOCK", 0, 29);
     ctx.restore();
   }
 
-  function drawNodes(showControls) {
-    for (var i = 0; i < nodes.length; i++) {
-      var n = nodes[i];
-      var isCrisis = activeCrisis && activeCrisis.id === n.id;
+  function drawStations() {
+    for (var i = 0; i < stations.length; i++) {
+      var st = stations[i];
+      var meta = RESOURCE_META[st.type];
+      var met = st.have >= st.min;
 
       ctx.save();
-      ctx.translate(n.x, n.y);
+      ctx.translate(st.x, st.y);
 
-      if (isCrisis) {
-        var warnAlpha = 0.25 + 0.25 * Math.sin(elapsed * 10);
-        ctx.fillStyle = "rgba(255, 92, 114, " + warnAlpha + ")";
-        ctx.beginPath();
-        ctx.arc(0, 0, n.r + 16, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      if (n.pulse > 0) {
-        ctx.strokeStyle = hexToRgba(n.color, n.pulse * 0.7);
+      if (st.pulse > 0) {
+        ctx.strokeStyle = meta.color;
+        ctx.globalAlpha = st.pulse * 0.7;
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(0, 0, n.r + 6 + (1 - n.pulse) * 14, 0, Math.PI * 2);
+        ctx.arc(0, 0, st.r + 8 + (1 - st.pulse) * 14, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.globalAlpha = 1;
       }
 
-      ctx.fillStyle = "#142033";
-      ctx.strokeStyle = isCrisis ? COLORS.danger : n.color;
+      ctx.fillStyle = "#132136";
+      ctx.strokeStyle = met ? meta.color : COLORS.danger;
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(0, 0, n.r, 0, Math.PI * 2);
+      ctx.arc(0, 0, st.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = n.color;
+      ctx.textAlign = "center";
+      ctx.fillStyle = meta.color;
       ctx.font = "bold 11px 'Segoe UI', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("[" + n.key + "] " + n.name, 0, -14);
+      ctx.fillText(st.name, 0, -14);
 
       ctx.fillStyle = COLORS.text;
-      ctx.font = "bold 24px 'Segoe UI', sans-serif";
-      ctx.fillText(showControls ? String(n.assigned) : "•", 0, 10);
+      ctx.font = "bold 20px 'Segoe UI', sans-serif";
+      ctx.fillText(st.have + "/" + st.min, 0, 8);
 
-      ctx.fillStyle = COLORS.muted;
-      ctx.font = "11px 'Segoe UI', sans-serif";
-      ctx.fillText(showControls ? "DRONES" : n.short, 0, 26);
+      ctx.fillStyle = met ? COLORS.food : COLORS.muted;
+      ctx.font = "bold 10px 'Segoe UI', sans-serif";
+      ctx.fillText(met ? "MIN MET" : "MAX " + st.max, 0, 24);
       ctx.restore();
 
-      if (showControls) {
-        var rects = getNodeButtonRects(n);
-        drawSmallButton(rects.minus, "-", false);
-        drawSmallButton(rects.plus, "+", true, n.color);
+      // Capacity bar below station (shows min threshold vs full capacity)
+      var bx = st.x - 44;
+      var by = st.y + st.r + 8;
+      var bw = 88;
+      var bh = 8;
+      ctx.fillStyle = "#0b121e";
+      roundRect(bx, by, bw, bh, 4);
+      ctx.fill();
+
+      var fillW = (st.have / st.max) * bw;
+      if (fillW > 0) {
+        ctx.fillStyle = meta.color;
+        roundRect(bx, by, fillW, bh, 4);
+        ctx.fill();
       }
-    }
-  }
-
-  function drawSmallButton(rect, label, active, color) {
-    var hover = hitRect(hoverPos.x, hoverPos.y, rect);
-    ctx.fillStyle = hover ? "rgba(62, 92, 134, 0.95)" : "rgba(20, 32, 51, 0.92)";
-    ctx.strokeStyle = active ? (color || COLORS.hq) : COLORS.border;
-    ctx.lineWidth = 1.5;
-    roundRect(rect.x, rect.y, rect.w, rect.h, 5);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = COLORS.text;
-    ctx.font = "bold 16px 'Segoe UI', sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1);
-    ctx.textBaseline = "alphabetic";
-  }
-
-  function drawHUD() {
-    // Top bar
-    ctx.fillStyle = COLORS.panel;
-    ctx.fillRect(0, 0, W, 62);
-    ctx.strokeStyle = COLORS.border;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, 62);
-    ctx.lineTo(W, 62);
-    ctx.stroke();
-
-    drawStat(26, 24, "ENERGY", Math.floor(resources.energy), COLORS.energy, demand.energy + (activeCrisis && activeCrisis.id === "energy" ? activeCrisis.bonus : 0));
-    drawStat(170, 24, "ORE", Math.floor(resources.ore), COLORS.ore, demand.ore + (activeCrisis && activeCrisis.id === "ore" ? activeCrisis.bonus : 0));
-    drawStat(310, 24, "WATER", Math.floor(resources.water), COLORS.water, demand.water + (activeCrisis && activeCrisis.id === "water" ? activeCrisis.bonus : 0));
-
-    // Stability bar
-    ctx.fillStyle = COLORS.muted;
-    ctx.font = "bold 11px 'Segoe UI', sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText("STABILITY", 470, 22);
-    ctx.fillStyle = "#0b121e";
-    roundRect(470, 30, 155, 16, 6);
-    ctx.fill();
-
-    var stabColor = stability > 55 ? COLORS.core : stability > 28 ? COLORS.energy : COLORS.danger;
-    ctx.fillStyle = stabColor;
-    var fillW = Math.max(0, (stability / 100) * 155);
-    if (fillW > 0) {
-      roundRect(470, 30, fillW, 16, 6);
-      ctx.fill();
-    }
-    ctx.fillStyle = COLORS.text;
-    ctx.font = "bold 11px 'Segoe UI', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(Math.ceil(stability) + "%", 547.5, 42);
-
-    // Wave
-    ctx.textAlign = "left";
-    ctx.fillStyle = COLORS.muted;
-    ctx.font = "bold 11px 'Segoe UI', sans-serif";
-    ctx.fillText("WAVE " + wave, 665, 22);
-    ctx.fillStyle = COLORS.text;
-    ctx.font = "bold 18px 'Segoe UI', sans-serif";
-    ctx.fillText(Math.ceil(waveTimer) + "s", 665, 44);
-
-    // Score
-    ctx.textAlign = "right";
-    ctx.fillStyle = COLORS.muted;
-    ctx.font = "bold 11px 'Segoe UI', sans-serif";
-    ctx.fillText("SCORE", W - 26, 22);
-    ctx.fillStyle = COLORS.core;
-    ctx.font = "bold 22px 'Segoe UI', sans-serif";
-    ctx.fillText(String(Math.floor(score)), W - 26, 46);
-
-    // Event banner
-    if (eventTimer > 0 && eventBanner) {
-      var bannerAlpha = Math.min(1, eventTimer);
-      ctx.save();
-      ctx.globalAlpha = bannerAlpha;
-      ctx.fillStyle = activeCrisis ? "rgba(92, 24, 38, 0.9)" : "rgba(22, 38, 62, 0.9)";
-      ctx.strokeStyle = activeCrisis ? COLORS.danger : COLORS.hq;
-      roundRect(240, 74, 480, 30, 8);
-      ctx.fill();
+      var minX = bx + (st.min / st.max) * bw;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(minX, by - 2);
+      ctx.lineTo(minX, by + bh + 2);
       ctx.stroke();
-      ctx.fillStyle = COLORS.text;
-      ctx.font = "bold 13px 'Segoe UI', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(eventBanner, W / 2, 94);
-      ctx.restore();
+    }
+  }
+
+  function drawDrone() {
+    if (drone.target) {
+      ctx.strokeStyle = "rgba(126, 168, 255, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(drone.x, drone.y);
+      ctx.lineTo(drone.target.x, drone.target.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
 
-    // Bottom bar instructions
-    ctx.fillStyle = COLORS.panel;
-    ctx.fillRect(0, 462, W, 78);
-    ctx.strokeStyle = COLORS.border;
+    ctx.save();
+    ctx.translate(drone.x, drone.y);
+
+    // Thruster glow
+    ctx.fillStyle = "rgba(126, 168, 255, 0.25)";
     ctx.beginPath();
-    ctx.moveTo(0, 462);
-    ctx.lineTo(W, 462);
-    ctx.stroke();
+    ctx.arc(0, 0, drone.r + 6, 0, Math.PI * 2);
+    ctx.fill();
 
-    ctx.textAlign = "left";
-    ctx.fillStyle = COLORS.text;
-    ctx.font = "bold 13px 'Segoe UI', sans-serif";
-    ctx.fillText("DRONES: " + getAssignedCount() + " / " + totalDrones + "  (IDLE: " + getIdleDrones() + ")", 24, 490);
-
-    ctx.fillStyle = COLORS.muted;
-    ctx.font = "12px 'Segoe UI', sans-serif";
-    ctx.fillText("Left-click node / [+] to assign  •  Right-click / [-] to recall  •  Keys 1-4 (Shift to recall)  •  [B] Buy drone", 24, 514);
-
-    // Buy drone button
-    var cost = getDroneCost();
-    var canAfford = resources.ore >= cost.ore && resources.energy >= cost.energy;
-    var hover = hitRect(hoverPos.x, hoverPos.y, buttons.buyDrone);
-    ctx.fillStyle = canAfford ? (hover ? "#295280" : "#1d3d61") : "rgba(26, 36, 52, 0.8)";
-    ctx.strokeStyle = canAfford ? COLORS.core : COLORS.border;
-    ctx.lineWidth = 2;
-    roundRect(buttons.buyDrone.x, buttons.buyDrone.y, buttons.buyDrone.w, buttons.buyDrone.h, 8);
+    // Drone chassis
+    ctx.fillStyle = "#e6f0ff";
+    ctx.strokeStyle = COLORS.depot;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, drone.r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    ctx.textAlign = "center";
-    ctx.fillStyle = canAfford ? COLORS.text : COLORS.muted;
-    ctx.font = "bold 13px 'Segoe UI', sans-serif";
-    ctx.fillText("BUY DRONE (+1)", buttons.buyDrone.x + buttons.buyDrone.w / 2, buttons.buyDrone.y + 20);
-    ctx.font = "11px 'Segoe UI', sans-serif";
-    ctx.fillText(cost.ore + " Ore  •  " + cost.energy + " Energy", buttons.buyDrone.x + buttons.buyDrone.w / 2, buttons.buyDrone.y + 37);
-  }
+    // Cargo slots on drone
+    for (var i = 0; i < drone.cargo.length; i++) {
+      var type = drone.cargo[i];
+      var ox = (i - (drone.cargo.length - 1) / 2) * 9;
+      ctx.fillStyle = RESOURCE_META[type].color;
+      ctx.fillRect(ox - 3.5, -3.5, 7, 7);
+    }
 
-  function drawStat(x, y, label, val, color, drain) {
-    ctx.textAlign = "left";
-    ctx.fillStyle = color;
-    ctx.font = "bold 11px 'Segoe UI', sans-serif";
-    ctx.fillText(label, x, y);
-
-    ctx.fillStyle = val <= 10 ? COLORS.danger : COLORS.text;
-    ctx.font = "bold 20px 'Segoe UI', sans-serif";
-    ctx.fillText(String(val), x, y + 22);
-
-    ctx.fillStyle = COLORS.muted;
-    ctx.font = "11px 'Segoe UI', sans-serif";
-    ctx.fillText("-" + drain.toFixed(1) + "/s", x + 52, y + 20);
+    ctx.restore();
   }
 
   function drawParticles() {
@@ -842,88 +658,224 @@
     }
   }
 
-  function drawButton(rect, label, accent) {
+  function drawHUD() {
+    var def = LEVELS[currentLevelIndex];
+
+    // Top bar
+    ctx.fillStyle = COLORS.panel;
+    ctx.fillRect(0, 0, W, 56);
+    ctx.strokeStyle = COLORS.border;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, 56);
+    ctx.lineTo(W, 56);
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = COLORS.depot;
+    ctx.font = "bold 14px 'Segoe UI', sans-serif";
+    ctx.fillText(def.name, 20, 26);
+
+    ctx.fillStyle = COLORS.muted;
+    ctx.font = "12px 'Segoe UI', sans-serif";
+    ctx.fillText("WASD / Arrows / Click to fly  •  1/2/3 near Depot to load", 20, 44);
+
+    // Timer / Untimed
+    ctx.textAlign = "center";
+    ctx.fillStyle = def.timed ? (timeLeft <= 20 ? COLORS.danger : COLORS.energy) : COLORS.food;
+    ctx.font = "bold 20px 'Segoe UI', sans-serif";
+    ctx.fillText(def.timed ? Math.ceil(timeLeft) + "s" : "UNTIMED", 545, 34);
+
+    // Score
+    ctx.textAlign = "right";
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "bold 16px 'Segoe UI', sans-serif";
+    ctx.fillText("SCORE: " + score, 838, 34);
+
+    // Pause button
+    drawButton(buttons.pauseHud, buttons.pauseHud.label, COLORS.depot, 12);
+
+    // Hint banner
+    if (hintTimer > 0 && levelHint) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, hintTimer);
+      ctx.fillStyle = "rgba(18, 32, 54, 0.9)";
+      ctx.strokeStyle = COLORS.depot;
+      roundRect(210, 66, 540, 28, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = COLORS.text;
+      ctx.font = "bold 12px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(levelHint, W / 2, 84);
+      ctx.restore();
+    }
+
+    // Bottom bar
+    ctx.fillStyle = COLORS.panel;
+    ctx.fillRect(0, 462, W, 78);
+    ctx.strokeStyle = COLORS.border;
+    ctx.beginPath();
+    ctx.moveTo(0, 462);
+    ctx.lineTo(W, 462);
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "bold 13px 'Segoe UI', sans-serif";
+    ctx.fillText("DRONE CARGO (" + drone.cargo.length + "/" + drone.maxCargo + "):", 24, 496);
+
+    for (var i = 0; i < drone.maxCargo; i++) {
+      var sx = 178 + i * 38;
+      var sy = 478;
+      ctx.fillStyle = "#0b121e";
+      ctx.strokeStyle = COLORS.border;
+      ctx.lineWidth = 1.5;
+      roundRect(sx, sy, 30, 30, 6);
+      ctx.fill();
+      ctx.stroke();
+      if (drone.cargo[i]) {
+        ctx.fillStyle = RESOURCE_META[drone.cargo[i]].color;
+        roundRect(sx + 5, sy + 5, 20, 20, 4);
+        ctx.fill();
+      }
+    }
+
+    ctx.fillStyle = COLORS.muted;
+    ctx.font = "11px 'Segoe UI', sans-serif";
+    ctx.fillText("Auto-delivers when flying over matching station", 24, 522);
+
+    // Load buttons
+    drawLoadButton(buttons.loadEnergy, "energy");
+    drawLoadButton(buttons.loadWater, "water");
+    drawLoadButton(buttons.loadFood, "food");
+  }
+
+  function drawLoadButton(rect, type) {
+    var meta = RESOURCE_META[type];
+    var enabled = isNearDepot() && depot.stock[type] > 0 && drone.cargo.length < drone.maxCargo;
     var hover = hitRect(hoverPos.x, hoverPos.y, rect);
-    ctx.fillStyle = hover ? accent : "#1c3352";
+
+    ctx.fillStyle = enabled ? (hover ? "#243b5e" : "#162842") : "rgba(18, 28, 42, 0.7)";
+    ctx.strokeStyle = enabled ? meta.color : COLORS.border;
+    ctx.lineWidth = 1.8;
+    roundRect(rect.x, rect.y, rect.w, rect.h, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = enabled ? meta.color : COLORS.muted;
+    ctx.font = "bold 12px 'Segoe UI', sans-serif";
+    ctx.fillText("[" + meta.key + "] " + meta.label, rect.x + rect.w / 2, rect.y + 18);
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "11px 'Segoe UI', sans-serif";
+    ctx.fillText("Stock: " + depot.stock[type], rect.x + rect.w / 2, rect.y + 34);
+  }
+
+  function drawButton(rect, label, accent, fontSize) {
+    var hover = hitRect(hoverPos.x, hoverPos.y, rect);
+    ctx.fillStyle = hover ? accent : "#182c47";
     ctx.strokeStyle = accent;
-    ctx.lineWidth = 2.5;
-    roundRect(rect.x, rect.y, rect.w, rect.h, 10);
+    ctx.lineWidth = 2;
+    roundRect(rect.x, rect.y, rect.w, rect.h, 8);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = hover ? "#08101c" : COLORS.text;
-    ctx.font = "bold 18px 'Segoe UI', sans-serif";
+    ctx.font = "bold " + (fontSize || 16) + "px 'Segoe UI', sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1);
     ctx.textBaseline = "alphabetic";
   }
 
-  function drawTitleScreen() {
+  function drawMenu() {
     drawBackground();
-    drawLinks();
-    drawDrones();
-    drawHQ();
-    drawNodes(false);
-
-    // Dark translucent overlay card
-    ctx.fillStyle = "rgba(8, 14, 24, 0.72)";
+    ctx.fillStyle = "rgba(8, 14, 24, 0.78)";
     ctx.fillRect(0, 0, W, H);
 
-    ctx.fillStyle = "rgba(15, 25, 42, 0.88)";
+    ctx.fillStyle = "rgba(15, 25, 42, 0.92)";
     ctx.strokeStyle = "rgba(126, 168, 255, 0.45)";
     ctx.lineWidth = 2;
-    roundRect(170, 128, 620, 290, 16);
+    roundRect(160, 118, 640, 304, 16);
     ctx.fill();
     ctx.stroke();
 
-    // Main title on the 960x540 canvas
     ctx.textAlign = "center";
-    ctx.fillStyle = COLORS.hq;
-    ctx.font = "bold 14px 'Segoe UI', sans-serif";
-    ctx.fillText("OUTPOST DISPATCH & STRATEGY", W / 2, 178);
+    ctx.fillStyle = COLORS.depot;
+    ctx.font = "bold 13px 'Segoe UI', sans-serif";
+    ctx.fillText("HTML5 CANVAS • DRONE DISPATCH", W / 2, 168);
 
     ctx.fillStyle = COLORS.text;
     ctx.font = "bold 46px 'Segoe UI', sans-serif";
-    ctx.shadowColor = "rgba(126, 168, 255, 0.45)";
-    ctx.shadowBlur = 18;
-    ctx.fillText("RESOURCE ALLOCATION", W / 2, 242);
-    ctx.shadowBlur = 0;
+    ctx.fillText("RESOURCE ALLOCATION", W / 2, 228);
 
     ctx.fillStyle = COLORS.muted;
-    ctx.font = "16px 'Segoe UI', sans-serif";
-    ctx.fillText("Assign drones to Solar, Ore, Water, and Core Lab.", W / 2, 286);
-    ctx.fillText("Keep Stability above 0% and survive escalating crisis waves.", W / 2, 312);
+    ctx.font = "15px 'Segoe UI', sans-serif";
+    ctx.fillText("Carry limited Energy, Water, and Food crates from the Depot.", W / 2, 268);
+    ctx.fillText("Stock covers every minimum need — never fills all stations.", W / 2, 294);
 
-    drawButton(buttons.play, buttons.play.label, COLORS.core);
+    drawButton(buttons.playL1, buttons.playL1.label, COLORS.food, 16);
+    drawButton(buttons.playL2, buttons.playL2.label, COLORS.energy, 15);
   }
 
-  function drawGameOverScreen() {
-    ctx.fillStyle = "rgba(8, 12, 20, 0.78)";
+  function drawPauseOverlay() {
+    ctx.fillStyle = "rgba(8, 12, 20, 0.72)";
     ctx.fillRect(0, 0, W, H);
 
     ctx.fillStyle = "rgba(16, 26, 42, 0.94)";
-    ctx.strokeStyle = COLORS.danger;
+    ctx.strokeStyle = COLORS.depot;
     ctx.lineWidth = 2;
-    roundRect(230, 128, 500, 312, 16);
+    roundRect(300, 146, 360, 268, 16);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = "center";
-    ctx.fillStyle = COLORS.danger;
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "bold 32px 'Segoe UI', sans-serif";
+    ctx.fillText("PAUSED", W / 2, 200);
+
+    drawButton(buttons.resume, buttons.resume.label, COLORS.food, 15);
+    drawButton(buttons.restartPause, buttons.restartPause.label, COLORS.energy, 15);
+    drawButton(buttons.menuPause, buttons.menuPause.label, COLORS.depot, 15);
+  }
+
+  function drawEndOverlay(isWin) {
+    ctx.fillStyle = "rgba(8, 12, 20, 0.76)";
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = "rgba(16, 26, 42, 0.95)";
+    ctx.strokeStyle = isWin ? COLORS.food : COLORS.danger;
+    ctx.lineWidth = 2;
+    roundRect(240, 134, 480, 290, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = isWin ? COLORS.food : COLORS.danger;
     ctx.font = "bold 36px 'Segoe UI', sans-serif";
-    ctx.fillText("OUTPOST OFFLINE", W / 2, 192);
+    ctx.fillText(isWin ? "LEVEL COMPLETE!" : "TIME'S UP — OUTPOST FAILED", W / 2, 198);
 
     ctx.fillStyle = COLORS.text;
-    ctx.font = "bold 20px 'Segoe UI', sans-serif";
-    ctx.fillText("FINAL SCORE: " + Math.floor(score), W / 2, 246);
+    ctx.font = "bold 18px 'Segoe UI', sans-serif";
+    ctx.fillText("SCORE: " + score, W / 2, 240);
 
     ctx.fillStyle = COLORS.muted;
-    ctx.font = "16px 'Segoe UI', sans-serif";
-    ctx.fillText("Wave Reached: " + wave + "   •   Peak Drones: " + peakDrones, W / 2, 286);
-    ctx.fillText("Press Enter, Space, or click below to try again.", W / 2, 326);
+    ctx.font = "14px 'Segoe UI', sans-serif";
+    ctx.fillText(
+      isWin
+        ? "All stations reached their minimum survival need."
+        : "Not all stations reached their minimum before time ran out.",
+      W / 2,
+      270
+    );
 
-    drawButton(buttons.restart, buttons.restart.label, COLORS.energy);
+    if (isWin && currentLevelIndex === 0) {
+      drawButton(buttons.nextLevel, buttons.nextLevel.label, COLORS.food, 15);
+    } else {
+      drawButton(buttons.retry, buttons.retry.label, isWin ? COLORS.energy : COLORS.danger, 15);
+    }
+    drawButton(buttons.toMenu, buttons.toMenu.label, COLORS.depot, 14);
   }
 
   function roundRect(x, y, w, h, r) {
@@ -940,32 +892,23 @@
     ctx.closePath();
   }
 
-  function hexToRgba(hex, alpha) {
-    var clean = hex.replace("#", "");
-    var num = parseInt(clean, 16);
-    var r = (num >> 16) & 255;
-    var g = (num >> 8) & 255;
-    var b = num & 255;
-    return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
-  }
-
   function render() {
-    if (gameState === STATE.TITLE) {
-      drawTitleScreen();
+    if (gameState === STATE.MENU) {
+      drawMenu();
       return;
     }
 
     drawBackground();
-    drawLinks();
-    drawDrones();
-    drawHQ();
-    drawNodes(true);
+    drawBlockers();
+    drawDepot();
+    drawStations();
+    drawDrone();
     drawParticles();
     drawHUD();
 
-    if (gameState === STATE.GAMEOVER) {
-      drawGameOverScreen();
-    }
+    if (gameState === STATE.PAUSED) drawPauseOverlay();
+    else if (gameState === STATE.WIN) drawEndOverlay(true);
+    else if (gameState === STATE.LOSE) drawEndOverlay(false);
   }
 
   function loop(timestamp) {
@@ -978,6 +921,5 @@
     window.requestAnimationFrame(loop);
   }
 
-  initTitleBackdrop();
   window.requestAnimationFrame(loop);
 })();
