@@ -187,6 +187,9 @@
   var showHitboxes = false;
   var safetyTimer = 0;
   var shakeTimer = 0;
+  var urgentStationId = null;
+  var urgentTimer = 0;
+  var urgentTriggered = { t65: false, t35: false };
   var tutorialStep = 0; // 0=move, 1=load, 2=deliver, 3=minimum, 4=limited, 5=done
   var tutorialTimer = 0;
   var deliveredAny = false;
@@ -279,6 +282,9 @@
     endReason = "";
     safetyTimer = 0;
     shakeTimer = 0;
+    urgentStationId = null;
+    urgentTimer = 0;
+    urgentTriggered = { t65: false, t35: false };
     tutorialStep = def.number === 1 ? 0 : 5;
     tutorialTimer = 0;
     deliveredAny = false;
@@ -425,6 +431,19 @@
       st.have.food >= st.min.food;
   }
 
+  function triggerUrgentStation() {
+    var candidates = [];
+    for (var i = 0; i < stations.length; i++) {
+      if (!isStationFull(stations[i])) candidates.push(stations[i]);
+    }
+    if (candidates.length === 0) return;
+    var pick = candidates[Math.floor(Math.random() * candidates.length)];
+    urgentStationId = pick.id;
+    urgentTimer = 15;
+    playSound("error");
+    showPopup("URGENT: " + pick.name + " (+20 pts/crate for 15s!)", COLORS.danger, 3.0);
+  }
+
   function isStationFull(st) {
     return st.have.energy >= st.max.energy &&
       st.have.water >= st.max.water &&
@@ -473,21 +492,24 @@
 
     var wasFull = isStationFull(st);
 
-    // Deliver one crate (permanent, cannot be undone): 10 points per crate
+    // Deliver one crate (permanent, cannot be undone): 10 points (20 if urgent!)
+    var isUrgent = urgentStationId === st.id && urgentTimer > 0;
+    var pts = isUrgent ? 20 : 10;
     drone.cargo.splice(cargoIdx, 1);
     st.have[type] += 1;
     st.pulse = 1;
     deliveredAny = true;
-    score += 10;
+    score += pts;
 
     if (!wasFull && isStationFull(st)) {
       var bonus = FULL_BONUSES[st.kind] || 30;
       score += bonus;
+      if (urgentStationId === st.id) { urgentStationId = null; urgentTimer = 0; }
       spawnBurst(st.x, st.y, COLORS.energy, 18);
       spawnText(st.x, st.y - 52, st.name + " FULL! +" + bonus + " BONUS", COLORS.energy);
     } else {
-      spawnBurst(st.x, st.y, RESOURCE_META[type].color, 12);
-      spawnText(st.x, st.y - 52, "+1 " + type.toUpperCase() + " (+10)", RESOURCE_META[type].color);
+      spawnBurst(st.x, st.y, isUrgent ? COLORS.danger : RESOURCE_META[type].color, 12);
+      spawnText(st.x, st.y - 52, "+1 " + type.toUpperCase() + " (+" + pts + (isUrgent ? " URGENT!" : "") + ")", isUrgent ? COLORS.danger : RESOURCE_META[type].color);
     }
   }
 
@@ -744,6 +766,24 @@
     if (popupTimer > 0) popupTimer -= dt;
     if (safetyTimer > 0) safetyTimer -= dt;
     if (shakeTimer > 0) shakeTimer -= dt;
+    if (urgentTimer > 0) {
+      urgentTimer -= dt;
+      if (urgentTimer <= 0) {
+        urgentTimer = 0;
+        urgentStationId = null;
+      }
+    }
+
+    // Level 2 urgent station triggers at 65s and 35s left
+    if (def.number === 2) {
+      if (!urgentTriggered.t65 && timeLeft <= 65 && timeLeft > 0) {
+        urgentTriggered.t65 = true;
+        triggerUrgentStation();
+      } else if (!urgentTriggered.t35 && timeLeft <= 35 && timeLeft > 0) {
+        urgentTriggered.t35 = true;
+        triggerUrgentStation();
+      }
+    }
 
     // Level 1 step-by-step tutorial progression
     if (def.number === 1 && tutorialStep < 5) {
@@ -1180,11 +1220,29 @@
       var st = stations[i];
       var met = isStationMinMet(st);
       var full = isStationFull(st);
+      var isUrgent = urgentStationId === st.id && urgentTimer > 0;
       var accent = full ? COLORS.energy : (met ? COLORS.food : COLORS.depot);
       var pw = st.padW || PAD_W;
       var ph = st.padH || PAD_H;
 
       drawLandingPad(st.x, st.y, pw, ph, full ? COLORS.energy : (met ? COLORS.food : COLORS.danger), st.name, activePad === st.id);
+
+      // Red pulsing border and countdown for urgent station
+      if (isUrgent) {
+        ctx.save();
+        ctx.translate(st.x, st.y);
+        var pulseAlpha = 0.55 + 0.45 * Math.sin(elapsed * 10);
+        ctx.strokeStyle = "rgba(255, 92, 114, " + pulseAlpha + ")";
+        ctx.lineWidth = 4;
+        roundRect(-pw / 2 - 6, -ph / 2 - 6, pw + 12, ph + 12, 11);
+        ctx.stroke();
+
+        ctx.fillStyle = COLORS.danger;
+        ctx.font = "bold 11px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("URGENT " + Math.ceil(urgentTimer) + "s (+20)", 0, ph / 2 + 16);
+        ctx.restore();
+      }
 
       ctx.save();
       ctx.translate(st.x, st.y);
