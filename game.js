@@ -37,6 +37,10 @@
     food: { label: "FOOD", key: "3", color: COLORS.food }
   };
 
+  var HUD_HEIGHT = 60;
+  var PAD_W = 130;
+  var PAD_H = 90;
+
   var LEVELS = [
     {
       number: 1,
@@ -44,11 +48,12 @@
       subtitle: "Untimed • Open Arena • Deliver minimums to all 3 stations",
       timed: false,
       timeLimit: 0,
+      depot: { name: "DEPOT", x: 480, y: 460, padW: PAD_W, padH: PAD_H },
       depotStock: { energy: 4, water: 4, food: 4 },
       stations: [
-        { id: "hospital", kind: "hospital", name: "HOSPITAL", type: "energy", x: 185, y: 170, r: 42, have: 0, min: 3, max: 5 },
-        { id: "farm", kind: "farm", name: "FARM", type: "water", x: 775, y: 170, r: 42, have: 0, min: 3, max: 5 },
-        { id: "shelter", kind: "shelter", name: "SHELTER", type: "food", x: 480, y: 405, r: 42, have: 0, min: 3, max: 5 }
+        { id: "hospital", kind: "hospital", name: "HOSPITAL", type: "energy", x: 160, y: 170, padW: PAD_W, padH: PAD_H, r: 36, have: 0, min: 3, max: 5 },
+        { id: "farm", kind: "farm", name: "FARM", type: "water", x: 480, y: 150, padW: PAD_W, padH: PAD_H, r: 36, have: 0, min: 3, max: 5 },
+        { id: "factory", kind: "factory", name: "FACTORY", type: "food", x: 800, y: 170, padW: PAD_W, padH: PAD_H, r: 36, have: 0, min: 3, max: 5 }
       ],
       blockers: []
     },
@@ -58,18 +63,17 @@
       subtitle: "90 Seconds • Navigate blockers • Balance limited stock",
       timed: true,
       timeLimit: 90,
+      depot: { name: "DEPOT", x: 480, y: 460, padW: PAD_W, padH: PAD_H },
       depotStock: { energy: 6, water: 4, food: 4 },
       stations: [
-        { id: "hospital", kind: "hospital", name: "HOSPITAL", type: "energy", x: 155, y: 150, r: 40, have: 0, min: 2, max: 5 },
-        { id: "factory", kind: "factory", name: "FACTORY", type: "energy", x: 155, y: 380, r: 40, have: 0, min: 3, max: 6 },
-        { id: "farm", kind: "farm", name: "FARM", type: "water", x: 805, y: 150, r: 40, have: 0, min: 3, max: 6 },
-        { id: "shelter", kind: "shelter", name: "SHELTER", type: "food", x: 805, y: 380, r: 40, have: 0, min: 3, max: 6 }
+        { id: "hospital", kind: "hospital", name: "HOSPITAL", type: "energy", x: 155, y: 155, padW: PAD_W, padH: PAD_H, r: 36, have: 0, min: 2, max: 5 },
+        { id: "factory", kind: "factory", name: "FACTORY", type: "energy", x: 155, y: 355, padW: PAD_W, padH: PAD_H, r: 36, have: 0, min: 3, max: 6 },
+        { id: "farm", kind: "farm", name: "FARM", type: "water", x: 805, y: 155, padW: PAD_W, padH: PAD_H, r: 36, have: 0, min: 3, max: 6 },
+        { id: "shelter", kind: "shelter", name: "SHELTER", type: "food", x: 805, y: 355, padW: PAD_W, padH: PAD_H, r: 36, have: 0, min: 3, max: 6 }
       ],
       blockers: [
-        { x: 265, y: 120, w: 34, h: 150 },
-        { x: 661, y: 120, w: 34, h: 150 },
-        { x: 265, y: 310, w: 34, h: 120 },
-        { x: 661, y: 310, w: 34, h: 120 }
+        { x: 295, y: 150, w: 34, h: 175 },
+        { x: 631, y: 150, w: 34, h: 175 }
       ]
     }
   ];
@@ -111,6 +115,11 @@
     currentLevelIndex = index;
     var def = LEVELS[index];
 
+    depot.x = def.depot.x;
+    depot.y = def.depot.y;
+    depot.name = def.depot.name;
+    depot.padW = def.depot.padW;
+    depot.padH = def.depot.padH;
     depot.stock = {
       energy: def.depotStock.energy,
       water: def.depotStock.water,
@@ -127,6 +136,8 @@
         type: s.type,
         x: s.x,
         y: s.y,
+        padW: s.padW,
+        padH: s.padH,
         r: s.r,
         have: s.have,
         min: s.min,
@@ -142,7 +153,7 @@
     }
 
     drone.x = depot.x;
-    drone.y = depot.y + depot.r + 22;
+    drone.y = depot.y - 68;
     drone.cargo = [];
     drone.target = null;
 
@@ -351,8 +362,8 @@
       return;
     }
 
-    // Click-to-move target inside arena
-    if (p.y > 60 && p.y < 462) {
+    // Click-to-move target inside arena (below 60px HUD)
+    if (p.y > HUD_HEIGHT) {
       drone.target = { x: p.x, y: p.y };
     }
   });
@@ -449,9 +460,9 @@
       }
     }
 
-    // Arena bounds
+    // Arena bounds (top 60px reserved for HUD)
     drone.x = Math.max(drone.r + 10, Math.min(W - drone.r - 10, drone.x));
-    drone.y = Math.max(60 + drone.r + 6, Math.min(462 - drone.r - 6, drone.y));
+    drone.y = Math.max(HUD_HEIGHT + drone.r + 6, Math.min(H - drone.r - 10, drone.y));
 
     // Blocker collisions (Level 2)
     for (var b = 0; b < blockers.length; b++) {
@@ -647,8 +658,38 @@
     }
   }
 
+  function drawLandingPad(x, y, w, h, color, name) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Pad surface
+    ctx.fillStyle = "rgba(18, 30, 48, 0.85)";
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    roundRect(-w / 2, -h / 2, w, h, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner dashed landing guide
+    ctx.strokeStyle = "rgba(234, 242, 253, 0.16)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    roundRect(-w / 2 + 7, -h / 2 + 7, w - 14, h - 14, 5);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Nameplate above pad
+    ctx.textAlign = "center";
+    ctx.fillStyle = color;
+    ctx.font = "bold 11px 'Segoe UI', sans-serif";
+    ctx.fillText(name, 0, -h / 2 - 7);
+    ctx.restore();
+  }
+
   function drawDepot() {
     var near = gameState === STATE.PLAYING && isNearDepot();
+
+    drawLandingPad(depot.x, depot.y, depot.padW || PAD_W, depot.padH || PAD_H, COLORS.depot, depot.name || "DEPOT");
 
     ctx.save();
     ctx.translate(depot.x, depot.y);
@@ -663,42 +704,23 @@
       ctx.setLineDash([]);
     }
 
-    ctx.fillStyle = "#162640";
-    ctx.strokeStyle = COLORS.depot;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    for (var i = 0; i < 6; i++) {
-      var ang = (Math.PI / 3) * i - Math.PI / 6;
-      var hx = Math.cos(ang) * depot.r;
-      var hy = Math.sin(ang) * depot.r;
-      if (i === 0) ctx.moveTo(hx, hy);
-      else ctx.lineTo(hx, hy);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    // Mini crate sprites inside depot pad
+    drawCrateSprite(-30, -4, 18, "energy");
+    drawCrateSprite(0, -4, 18, "water");
+    drawCrateSprite(30, -4, 18, "food");
 
     ctx.textAlign = "center";
-    ctx.fillStyle = COLORS.text;
     ctx.font = "bold 12px 'Segoe UI', sans-serif";
-    ctx.fillText("DEPOT", 0, -20);
-
-    // Mini crate sprites inside depot
-    drawCrateSprite(-22, 0, 15, "energy");
-    drawCrateSprite(0, 0, 15, "water");
-    drawCrateSprite(22, 0, 15, "food");
-
-    ctx.font = "bold 11px 'Segoe UI', sans-serif";
     ctx.fillStyle = COLORS.energy;
-    ctx.fillText(String(depot.stock.energy), -22, 20);
+    ctx.fillText(String(depot.stock.energy), -30, 19);
     ctx.fillStyle = COLORS.water;
-    ctx.fillText(String(depot.stock.water), 0, 20);
+    ctx.fillText(String(depot.stock.water), 0, 19);
     ctx.fillStyle = COLORS.food;
-    ctx.fillText(String(depot.stock.food), 22, 20);
+    ctx.fillText(String(depot.stock.food), 30, 19);
 
     ctx.fillStyle = COLORS.muted;
     ctx.font = "9px 'Segoe UI', sans-serif";
-    ctx.fillText(near ? "1 / 2 / 3 LOAD" : "STOCK", 0, 34);
+    ctx.fillText(near ? "1 / 2 / 3 LOAD  •  Q RETURN" : "FINITE STOCK", 0, 34);
     ctx.restore();
   }
 
@@ -707,6 +729,10 @@
       var st = stations[i];
       var meta = RESOURCE_META[st.type];
       var met = st.have >= st.min;
+      var pw = st.padW || PAD_W;
+      var ph = st.padH || PAD_H;
+
+      drawLandingPad(st.x, st.y, pw, ph, met ? meta.color : COLORS.danger, st.name);
 
       ctx.save();
       ctx.translate(st.x, st.y);
@@ -715,40 +741,27 @@
         ctx.strokeStyle = meta.color;
         ctx.globalAlpha = st.pulse * 0.7;
         ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(0, 0, st.r + 8 + (1 - st.pulse) * 14, 0, Math.PI * 2);
+        roundRect(-pw / 2 - 4, -ph / 2 - 4, pw + 8, ph + 8, 10);
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
 
-      ctx.fillStyle = "#132136";
-      ctx.strokeStyle = met ? meta.color : COLORS.danger;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(0, 0, st.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
       drawStationIcon(st.kind, meta.color);
 
       ctx.textAlign = "center";
-      ctx.fillStyle = meta.color;
-      ctx.font = "bold 10px 'Segoe UI', sans-serif";
-      ctx.fillText(st.name, 0, 5);
-
       ctx.fillStyle = COLORS.text;
       ctx.font = "bold 16px 'Segoe UI', sans-serif";
-      ctx.fillText(st.have + "/" + st.min, 0, 23);
+      ctx.fillText(st.have + "/" + st.min, 0, 16);
 
       ctx.fillStyle = met ? COLORS.food : COLORS.muted;
       ctx.font = "bold 9px 'Segoe UI', sans-serif";
-      ctx.fillText(met ? "MIN MET" : "MAX " + st.max, 0, 35);
+      ctx.fillText(met ? "MIN MET" : "MAX " + st.max, 0, 30);
       ctx.restore();
 
-      // Capacity bar below station (shows min threshold vs full capacity)
-      var bx = st.x - 44;
-      var by = st.y + st.r + 8;
-      var bw = 88;
+      // Capacity bar below landing pad (shows min threshold vs full capacity)
+      var bx = st.x - 52;
+      var by = st.y + ph / 2 + 8;
+      var bw = 104;
       var bh = 8;
       ctx.fillStyle = "#0b121e";
       roundRect(bx, by, bw, bh, 4);
@@ -868,36 +881,51 @@
   function drawHUD() {
     var def = LEVELS[currentLevelIndex];
 
-    // Top bar
+    // Top 60px HUD bar (entire playfield below y=60 is free)
     ctx.fillStyle = COLORS.panel;
-    ctx.fillRect(0, 0, W, 56);
+    ctx.fillRect(0, 0, W, HUD_HEIGHT);
     ctx.strokeStyle = COLORS.border;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(0, 56);
-    ctx.lineTo(W, 56);
+    ctx.moveTo(0, HUD_HEIGHT);
+    ctx.lineTo(W, HUD_HEIGHT);
     ctx.stroke();
 
     ctx.textAlign = "left";
     ctx.fillStyle = COLORS.depot;
     ctx.font = "bold 14px 'Segoe UI', sans-serif";
-    ctx.fillText(def.name, 20, 26);
+    ctx.fillText(def.name, 20, 24);
 
     ctx.fillStyle = COLORS.muted;
     ctx.font = "11px 'Segoe UI', sans-serif";
     ctx.fillText("WASD/Arrows move • 1/2/3 load • Q return • F finish • P pause", 20, 44);
 
+    // Compact cargo slots inside top HUD
+    for (var i = 0; i < drone.maxCargo; i++) {
+      var sx = 410 + i * 32;
+      var sy = 15;
+      ctx.fillStyle = "#0b121e";
+      ctx.strokeStyle = COLORS.border;
+      ctx.lineWidth = 1.5;
+      roundRect(sx, sy, 26, 26, 5);
+      ctx.fill();
+      ctx.stroke();
+      if (drone.cargo[i]) {
+        drawCrateSprite(sx + 13, sy + 13, 18, drone.cargo[i]);
+      }
+    }
+
     // Timer / Untimed
     ctx.textAlign = "center";
     ctx.fillStyle = def.timed ? (timeLeft <= 20 ? COLORS.danger : COLORS.energy) : COLORS.food;
     ctx.font = "bold 20px 'Segoe UI', sans-serif";
-    ctx.fillText(def.timed ? Math.ceil(timeLeft) + "s" : "UNTIMED", 545, 34);
+    ctx.fillText(def.timed ? Math.ceil(timeLeft) + "s" : "UNTIMED", 595, 36);
 
     // Score
     ctx.textAlign = "right";
     ctx.fillStyle = COLORS.text;
     ctx.font = "bold 16px 'Segoe UI', sans-serif";
-    ctx.fillText("SCORE: " + score, 838, 34);
+    ctx.fillText("SCORE: " + score, 840, 35);
 
     // Pause button
     drawButton(buttons.pauseHud, buttons.pauseHud.label, COLORS.depot, 12);
@@ -908,52 +936,15 @@
       ctx.globalAlpha = Math.min(1, hintTimer);
       ctx.fillStyle = "rgba(18, 32, 54, 0.9)";
       ctx.strokeStyle = COLORS.depot;
-      roundRect(210, 66, 540, 28, 8);
+      roundRect(210, 68, 540, 28, 8);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = COLORS.text;
       ctx.font = "bold 12px 'Segoe UI', sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(levelHint, W / 2, 84);
+      ctx.fillText(levelHint, W / 2, 86);
       ctx.restore();
     }
-
-    // Bottom bar
-    ctx.fillStyle = COLORS.panel;
-    ctx.fillRect(0, 462, W, 78);
-    ctx.strokeStyle = COLORS.border;
-    ctx.beginPath();
-    ctx.moveTo(0, 462);
-    ctx.lineTo(W, 462);
-    ctx.stroke();
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = COLORS.text;
-    ctx.font = "bold 13px 'Segoe UI', sans-serif";
-    ctx.fillText("DRONE CARGO (" + drone.cargo.length + "/" + drone.maxCargo + "):", 24, 496);
-
-    for (var i = 0; i < drone.maxCargo; i++) {
-      var sx = 178 + i * 38;
-      var sy = 478;
-      ctx.fillStyle = "#0b121e";
-      ctx.strokeStyle = COLORS.border;
-      ctx.lineWidth = 1.5;
-      roundRect(sx, sy, 30, 30, 6);
-      ctx.fill();
-      ctx.stroke();
-      if (drone.cargo[i]) {
-        drawCrateSprite(sx + 15, sy + 15, 22, drone.cargo[i]);
-      }
-    }
-
-    ctx.fillStyle = COLORS.muted;
-    ctx.font = "11px 'Segoe UI', sans-serif";
-    ctx.fillText("Auto-delivers when flying over matching station", 24, 522);
-
-    // Load buttons
-    drawLoadButton(buttons.loadEnergy, "energy");
-    drawLoadButton(buttons.loadWater, "water");
-    drawLoadButton(buttons.loadFood, "food");
   }
 
   function drawLoadButton(rect, type) {
