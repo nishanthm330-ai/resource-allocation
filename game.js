@@ -185,6 +185,8 @@
   var endReason = "";
   var activePad = null;
   var showHitboxes = false;
+  var safetyTimer = 0;
+  var shakeTimer = 0;
   var tutorialStep = 0; // 0=move, 1=load, 2=deliver, 3=minimum, 4=limited, 5=done
   var tutorialTimer = 0;
   var deliveredAny = false;
@@ -275,6 +277,8 @@
     particles = [];
     floatingTexts = [];
     endReason = "";
+    safetyTimer = 0;
+    shakeTimer = 0;
     tutorialStep = def.number === 1 ? 0 : 5;
     tutorialTimer = 0;
     deliveredAny = false;
@@ -738,6 +742,8 @@
     var def = LEVELS[currentLevelIndex];
     if (hintTimer > 0) hintTimer -= dt;
     if (popupTimer > 0) popupTimer -= dt;
+    if (safetyTimer > 0) safetyTimer -= dt;
+    if (shakeTimer > 0) shakeTimer -= dt;
 
     // Level 1 step-by-step tutorial progression
     if (def.number === 1 && tutorialStep < 5) {
@@ -848,10 +854,46 @@
     // Blocker collisions (Level 2)
     for (var b = 0; b < blockers.length; b++) {
       var fixed = resolveCircleRect(drone.x, drone.y, drone.r, blockers[b]);
-      if (fixed.x !== drone.x) drone.vx = 0;
-      if (fixed.y !== drone.y) drone.vy = 0;
-      drone.x = fixed.x;
-      drone.y = fixed.y;
+      if (fixed.x !== drone.x || fixed.y !== drone.y) {
+        var nx = fixed.x - drone.x;
+        var ny = fixed.y - drone.y;
+        var nLen = Math.sqrt(nx * nx + ny * ny) || 1;
+        drone.x = fixed.x;
+        drone.y = fixed.y;
+
+        if (safetyTimer <= 0) {
+          // Push back strongly
+          drone.vx = (nx / nLen) * 260;
+          drone.vy = (ny / nLen) * 260;
+          drone.target = null;
+
+          // Destroy last loaded crate
+          var lost = drone.cargo.length > 0 ? drone.cargo.pop() : null;
+          safetyTimer = 1.5;
+          shakeTimer = 0.28;
+          playSound("error");
+
+          if (lost) {
+            spawnBurst(drone.x, drone.y, RESOURCE_META[lost].color, 16);
+            spawnText(drone.x, drone.y - 28, "HIT! LOST 1 " + lost.toUpperCase() + " CRATE", COLORS.danger);
+          } else {
+            spawnBurst(drone.x, drone.y, COLORS.danger, 12);
+            spawnText(drone.x, drone.y - 28, "BLOCKER HIT! 1.5s SAFETY", COLORS.danger);
+          }
+
+          // Immediately run the lose check
+          var hitDeficit = checkUncoverableDeficit();
+          if (hitDeficit) {
+            playSound("lose");
+            endReason = "Lost crate — remaining " + hitDeficit.toUpperCase() + " cannot cover missing minimums.";
+            gameState = STATE.LOSE;
+            return;
+          }
+        } else {
+          if (fixed.x !== drone.x) drone.vx = 0;
+          if (fixed.y !== drone.y) drone.vy = 0;
+        }
+      }
     }
 
     // Detect which landing pad the drone is currently over
@@ -1201,6 +1243,9 @@
 
     ctx.save();
     ctx.translate(drone.x, drone.y);
+    if (safetyTimer > 0 && Math.floor(elapsed * 14) % 2 === 0) {
+      ctx.globalAlpha = 0.5;
+    }
 
     // Ground shadow
     ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
@@ -1729,6 +1774,12 @@
       return;
     }
 
+    ctx.save();
+    if (shakeTimer > 0) {
+      var mag = 6 * (shakeTimer / 0.28);
+      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
+
     drawBackground();
     drawBlockers();
     drawDepot();
@@ -1737,6 +1788,7 @@
     drawHitboxes();
     drawTutorialGuide();
     drawParticles();
+    ctx.restore();
     drawHUD();
 
     if (gameState === STATE.PAUSED) drawPauseOverlay();
