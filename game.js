@@ -297,23 +297,52 @@
       st.have.food >= st.min.food;
   }
 
-  function checkDeliveries() {
+  function isStationFull(st) {
+    return st.have.energy >= st.max.energy &&
+      st.have.water >= st.max.water &&
+      st.have.food >= st.max.food;
+  }
+
+  function findStationById(id) {
     for (var i = 0; i < stations.length; i++) {
-      var st = stations[i];
-      if (circleIntersectsRect(drone.x, drone.y, drone.r, getPadRect(st))) {
-        for (var c = drone.cargo.length - 1; c >= 0; c--) {
-          var type = drone.cargo[c];
-          if (st.have[type] < st.max[type]) {
-            drone.cargo.splice(c, 1);
-            st.have[type] += 1;
-            st.pulse = 1;
-            score += st.have[type] <= st.min[type] ? 100 : 40;
-            spawnBurst(st.x, st.y, RESOURCE_META[type].color, 12);
-            spawnText(st.x, st.y - 52, "+1 " + type.toUpperCase(), RESOURCE_META[type].color);
-          }
-        }
-      }
+      if (stations[i].id === id) return stations[i];
     }
+    return null;
+  }
+
+  function tryDeliverCrate(type) {
+    var st = findStationById(activePad);
+    if (!st) return;
+
+    var cargoIdx = drone.cargo.indexOf(type);
+    if (cargoIdx === -1) {
+      spawnText(st.x, st.y - 52, "NOT CARRYING " + type.toUpperCase(), COLORS.danger);
+      return;
+    }
+    if (st.have[type] >= st.max[type]) {
+      spawnText(st.x, st.y - 52, st.name + " " + type.toUpperCase() + " FULL", COLORS.danger);
+      return;
+    }
+
+    // Deliver one crate (permanent, cannot be undone)
+    drone.cargo.splice(cargoIdx, 1);
+    st.have[type] += 1;
+    st.pulse = 1;
+    score += st.have[type] <= st.min[type] ? 100 : 40;
+    spawnBurst(st.x, st.y, RESOURCE_META[type].color, 12);
+    spawnText(st.x, st.y - 52, "+1 " + type.toUpperCase(), RESOURCE_META[type].color);
+  }
+
+  function handleResourceKey(type) {
+    if (activePad && activePad !== "depot") {
+      tryDeliverCrate(type);
+    } else {
+      tryLoadCrate(type);
+    }
+  }
+
+  function checkDeliveries() {
+    // Manual delivery via 1/2/3 at a station
   }
 
   function checkWinCondition() {
@@ -475,9 +504,9 @@
 
     if (gameState !== STATE.PLAYING) return;
 
-    if (evt.key === "1") tryLoadCrate("energy");
-    else if (evt.key === "2") tryLoadCrate("water");
-    else if (evt.key === "3") tryLoadCrate("food");
+    if (evt.key === "1") handleResourceKey("energy");
+    else if (evt.key === "2") handleResourceKey("water");
+    else if (evt.key === "3") handleResourceKey("food");
     else if (k === "q") returnCargo();
     else if (k === "f") finishLevel();
     else if (k === "h") showHitboxes = !showHitboxes;
@@ -832,11 +861,12 @@
     for (var i = 0; i < stations.length; i++) {
       var st = stations[i];
       var met = isStationMinMet(st);
-      var accent = met ? COLORS.food : COLORS.depot;
+      var full = isStationFull(st);
+      var accent = full ? COLORS.energy : (met ? COLORS.food : COLORS.depot);
       var pw = st.padW || PAD_W;
       var ph = st.padH || PAD_H;
 
-      drawLandingPad(st.x, st.y, pw, ph, met ? COLORS.food : COLORS.danger, st.name, activePad === st.id);
+      drawLandingPad(st.x, st.y, pw, ph, full ? COLORS.energy : (met ? COLORS.food : COLORS.danger), st.name, activePad === st.id);
 
       ctx.save();
       ctx.translate(st.x, st.y);
@@ -852,6 +882,19 @@
 
       drawStationIcon(st.kind, accent);
 
+      // Tick when minimums are met, Gold Star when completely full
+      if (full) {
+        ctx.fillStyle = COLORS.energy;
+        ctx.font = "bold 18px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("★", pw / 2 - 16, -ph / 2 + 20);
+      } else if (met) {
+        ctx.fillStyle = COLORS.food;
+        ctx.font = "bold 18px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("✓", pw / 2 - 16, -ph / 2 + 20);
+      }
+
       ctx.textAlign = "center";
       ctx.font = "bold 10px 'Segoe UI', sans-serif";
       ctx.fillStyle = st.have.energy >= st.min.energy ? COLORS.energy : COLORS.danger;
@@ -861,9 +904,9 @@
       ctx.fillStyle = st.have.food >= st.min.food ? COLORS.food : COLORS.danger;
       ctx.fillText("F " + st.have.food + "/" + st.min.food, 36, 18);
 
-      ctx.fillStyle = met ? COLORS.food : COLORS.muted;
+      ctx.fillStyle = full ? COLORS.energy : (met ? COLORS.food : COLORS.muted);
       ctx.font = "bold 9px 'Segoe UI', sans-serif";
-      ctx.fillText(met ? "MINIMUMS MET" : "MAX " + st.max.energy + "/" + st.max.water + "/" + st.max.food, 0, 34);
+      ctx.fillText(full ? "FULL ★" : (met ? "MINIMUMS MET ✓" : "MAX " + st.max.energy + "/" + st.max.water + "/" + st.max.food), 0, 34);
       ctx.restore();
     }
   }
