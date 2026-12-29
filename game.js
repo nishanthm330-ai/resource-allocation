@@ -130,8 +130,17 @@
   var floatingTexts = [];
   var levelHint = "";
   var hintTimer = 0;
+  var popupMessage = "";
+  var popupColor = COLORS.depot;
+  var popupTimer = 0;
   var activePad = null;
   var showHitboxes = false;
+
+  function showPopup(text, color, duration) {
+    popupMessage = text;
+    popupColor = color || COLORS.depot;
+    popupTimer = duration || 2.0;
+  }
 
   var buttons = {
     playL1: { x: 295, y: 332, w: 170, h: 46, label: "LEVEL 1" },
@@ -370,6 +379,7 @@
   }
 
   function spawnText(x, y, text, color) {
+    showPopup(text, color, 2.0);
     floatingTexts.push({
       x: x,
       y: y,
@@ -526,6 +536,7 @@
 
     var def = LEVELS[currentLevelIndex];
     if (hintTimer > 0) hintTimer -= dt;
+    if (popupTimer > 0) popupTimer -= dt;
 
     // Timer for Level 2
     if (def.timed) {
@@ -1018,7 +1029,7 @@
   function drawHUD() {
     var def = LEVELS[currentLevelIndex];
 
-    // Top 60px HUD bar (entire playfield below y=60 is free)
+    // Top 60px HUD bar: Level, Stock, Cargo, Score, Timer, Pause
     ctx.fillStyle = COLORS.panel;
     ctx.fillRect(0, 0, W, HUD_HEIGHT);
     ctx.strokeStyle = COLORS.border;
@@ -1028,19 +1039,34 @@
     ctx.lineTo(W, HUD_HEIGHT);
     ctx.stroke();
 
+    // Level
     ctx.textAlign = "left";
-    ctx.fillStyle = COLORS.depot;
-    ctx.font = "bold 14px 'Segoe UI', sans-serif";
-    ctx.fillText(def.name, 20, 24);
-
     ctx.fillStyle = COLORS.muted;
-    ctx.font = "11px 'Segoe UI', sans-serif";
-    ctx.fillText("WASD/Arrows move • 1/2/3 load • Q return • F finish • P pause", 20, 44);
+    ctx.font = "bold 10px 'Segoe UI', sans-serif";
+    ctx.fillText("LEVEL", 18, 20);
+    ctx.fillStyle = COLORS.depot;
+    ctx.font = "bold 18px 'Segoe UI', sans-serif";
+    ctx.fillText("L" + def.number, 18, 42);
 
-    // Compact cargo slots inside top HUD
+    // Depot Stock
+    ctx.fillStyle = COLORS.muted;
+    ctx.font = "bold 10px 'Segoe UI', sans-serif";
+    ctx.fillText("STOCK", 88, 20);
+    ctx.font = "bold 14px 'Segoe UI', sans-serif";
+    ctx.fillStyle = COLORS.energy;
+    ctx.fillText("E:" + depot.stock.energy, 88, 42);
+    ctx.fillStyle = COLORS.water;
+    ctx.fillText("W:" + depot.stock.water, 134, 42);
+    ctx.fillStyle = COLORS.food;
+    ctx.fillText("F:" + depot.stock.food, 182, 42);
+
+    // Cargo slots
+    ctx.fillStyle = COLORS.muted;
+    ctx.font = "bold 10px 'Segoe UI', sans-serif";
+    ctx.fillText("CARGO (" + drone.cargo.length + "/3)", 260, 20);
     for (var i = 0; i < drone.maxCargo; i++) {
-      var sx = 410 + i * 32;
-      var sy = 15;
+      var sx = 260 + i * 32;
+      var sy = 26;
       ctx.fillStyle = "#0b121e";
       ctx.strokeStyle = COLORS.border;
       ctx.lineWidth = 1.5;
@@ -1052,36 +1078,52 @@
       }
     }
 
-    // Timer / Untimed
+    // Score
     ctx.textAlign = "center";
+    ctx.fillStyle = COLORS.muted;
+    ctx.font = "bold 10px 'Segoe UI', sans-serif";
+    ctx.fillText("SCORE", 495, 20);
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "bold 20px 'Segoe UI', sans-serif";
+    ctx.fillText(String(score), 495, 43);
+
+    // Timer space
+    ctx.fillStyle = COLORS.muted;
+    ctx.font = "bold 10px 'Segoe UI', sans-serif";
+    ctx.fillText("TIMER", 675, 20);
     ctx.fillStyle = def.timed ? (timeLeft <= 20 ? COLORS.danger : COLORS.energy) : COLORS.food;
     ctx.font = "bold 20px 'Segoe UI', sans-serif";
-    ctx.fillText(def.timed ? Math.ceil(timeLeft) + "s" : "UNTIMED", 595, 36);
-
-    // Score
-    ctx.textAlign = "right";
-    ctx.fillStyle = COLORS.text;
-    ctx.font = "bold 16px 'Segoe UI', sans-serif";
-    ctx.fillText("SCORE: " + score, 840, 35);
+    ctx.fillText(def.timed ? Math.ceil(timeLeft) + "s" : "UNTIMED", 675, 43);
 
     // Pause button
     drawButton(buttons.pauseHud, buttons.pauseHud.label, COLORS.depot, 12);
 
-    // Hint banner
-    if (hintTimer > 0 && levelHint) {
+    // One unified popup for messages (or level hint if no active popup)
+    var msgText = popupTimer > 0 ? popupMessage : (hintTimer > 0 ? levelHint : "");
+    var msgColor = popupTimer > 0 ? popupColor : COLORS.depot;
+    if (msgText) {
       ctx.save();
-      ctx.globalAlpha = Math.min(1, hintTimer);
-      ctx.fillStyle = "rgba(18, 32, 54, 0.9)";
-      ctx.strokeStyle = COLORS.depot;
-      roundRect(210, 68, 540, 28, 8);
+      ctx.globalAlpha = Math.min(1, popupTimer > 0 ? popupTimer : hintTimer);
+      ctx.fillStyle = "rgba(12, 22, 38, 0.94)";
+      ctx.strokeStyle = msgColor;
+      ctx.lineWidth = 1.8;
+      roundRect(210, HUD_HEIGHT + 8, 540, 30, 8);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = COLORS.text;
       ctx.font = "bold 12px 'Segoe UI', sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(levelHint, W / 2, 86);
+      ctx.fillText(msgText, W / 2, HUD_HEIGHT + 27);
       ctx.restore();
     }
+
+    // Bottom key hint bar
+    ctx.fillStyle = "rgba(10, 18, 30, 0.78)";
+    ctx.fillRect(0, H - 24, W, 24);
+    ctx.textAlign = "center";
+    ctx.fillStyle = COLORS.muted;
+    ctx.font = "11px 'Segoe UI', sans-serif";
+    ctx.fillText("WASD / Arrows: Move  •  1/2/3: Load (Depot) / Deliver (Station)  •  Q: Return Cargo  •  F: Finish  •  P: Pause  •  H: Hitboxes", W / 2, H - 8);
   }
 
   function drawLoadButton(rect, type) {
