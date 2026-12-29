@@ -190,7 +190,6 @@
   var popupTimer = 0;
   var endReason = "";
   var activePad = null;
-  var showHitboxes = false;
   var safetyTimer = 0;
   var shakeTimer = 0;
   var fadeAlpha = 0.65;
@@ -777,7 +776,6 @@
     else if (evt.key === "3") handleResourceKey("food");
     else if (k === "q") returnCargo();
     else if (k === "f") finishLevel();
-    else if (k === "h") showHitboxes = !showHitboxes;
     else if (k === "t" && tutorialStep < 5) {
       tutorialStep = 5;
       showPopup("Tutorial skipped", COLORS.muted, 1.5);
@@ -1540,7 +1538,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = COLORS.muted;
     ctx.font = "11px 'Segoe UI', sans-serif";
-    ctx.fillText("WASD / Arrows: Move  •  1/2/3: Load (Depot) / Deliver (Station)  •  Q: Return Cargo  •  F: Finish  •  P: Pause  •  H: Hitboxes", W / 2, H - 8);
+    ctx.fillText("WASD / Arrows: Move  •  1/2/3: Load (Depot) / Deliver (Station)  •  Q: Return  •  F: Finish  •  P: Pause  •  M: Mute", W / 2, H - 8);
   }
 
   function drawLoadButton(rect, type) {
@@ -1638,7 +1636,7 @@
       "• Return Cargo: Press Q while at the Depot",
       "• Deliver at Station: Press 1 / 2 / 3 (permanent, cannot be undone)",
       "• Finish Level: Press F once every station's minimum (✓) is met",
-      "• Other Keys: P = Pause  •  R = Restart  •  H = Hitboxes  •  T = Skip Guide"
+      "• Other Keys: P = Pause  •  R = Restart  •  M = Mute  •  T = Skip Guide"
     ];
     for (var i = 0; i < lines.length; i++) {
       ctx.fillText(lines[i], 210, 196 + i * 31);
@@ -1788,46 +1786,6 @@
     ctx.closePath();
   }
 
-  function drawHitboxes() {
-    if (!showHitboxes) return;
-    ctx.save();
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([5, 4]);
-
-    // Depot pad hitbox
-    var dr = getPadRect(depot);
-    ctx.strokeStyle = activePad === "depot" ? "#00ffaa" : "#7ea8ff";
-    ctx.strokeRect(dr.x, dr.y, dr.w, dr.h);
-
-    // Station pad hitboxes
-    for (var i = 0; i < stations.length; i++) {
-      var sr = getPadRect(stations[i]);
-      ctx.strokeStyle = activePad === stations[i].id ? "#00ffaa" : "#f7c948";
-      ctx.strokeRect(sr.x, sr.y, sr.w, sr.h);
-    }
-
-    // Blocker hitboxes
-    ctx.strokeStyle = "#ff5c72";
-    for (var b = 0; b < blockers.length; b++) {
-      var bl = blockers[b];
-      ctx.strokeRect(bl.x, bl.y, bl.w, bl.h);
-    }
-
-    // Drone circular hitbox
-    ctx.strokeStyle = "#00ffaa";
-    ctx.setLineDash([]);
-    ctx.beginPath();
-    ctx.arc(drone.x, drone.y, drone.r, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Label
-    ctx.fillStyle = "#00ffaa";
-    ctx.font = "bold 11px 'Segoe UI', sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText("HITBOXES ON (H)  •  PAD: " + (activePad ? activePad.toUpperCase() : "NONE"), 20, H - 14);
-    ctx.restore();
-  }
-
   function drawTutorialGuide() {
     if (LEVELS[currentLevelIndex].number !== 1 || tutorialStep >= 5) return;
 
@@ -1892,7 +1850,6 @@
     drawDepot();
     drawStations();
     drawDrone();
-    drawHitboxes();
     drawTutorialGuide();
     drawParticles();
     ctx.restore();
