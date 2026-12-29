@@ -95,6 +95,8 @@
   var floatingTexts = [];
   var levelHint = "";
   var hintTimer = 0;
+  var activePad = null;
+  var showHitboxes = false;
 
   var buttons = {
     playL1: { x: 295, y: 332, w: 170, h: 46, label: "LEVEL 1" },
@@ -169,10 +171,39 @@
     gameState = STATE.PLAYING;
   }
 
+  function getPadRect(entity) {
+    var pw = entity.padW || PAD_W;
+    var ph = entity.padH || PAD_H;
+    return {
+      x: entity.x - pw / 2,
+      y: entity.y - ph / 2,
+      w: pw,
+      h: ph
+    };
+  }
+
+  function circleIntersectsRect(cx, cy, cr, rect) {
+    var closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+    var closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+    var dx = cx - closestX;
+    var dy = cy - closestY;
+    return dx * dx + dy * dy <= cr * cr;
+  }
+
+  function detectActivePad() {
+    if (circleIntersectsRect(drone.x, drone.y, drone.r, getPadRect(depot))) {
+      return "depot";
+    }
+    for (var i = 0; i < stations.length; i++) {
+      if (circleIntersectsRect(drone.x, drone.y, drone.r, getPadRect(stations[i]))) {
+        return stations[i].id;
+      }
+    }
+    return null;
+  }
+
   function isNearDepot() {
-    var dx = drone.x - depot.x;
-    var dy = drone.y - depot.y;
-    return Math.sqrt(dx * dx + dy * dy) <= depot.r + drone.r + 48;
+    return circleIntersectsRect(drone.x, drone.y, drone.r + 16, getPadRect(depot));
   }
 
   function tryLoadCrate(type) {
@@ -410,6 +441,7 @@
     else if (evt.key === "3") tryLoadCrate("food");
     else if (k === "q") returnCargo();
     else if (k === "f") finishLevel();
+    else if (k === "h") showHitboxes = !showHitboxes;
   });
 
   window.addEventListener("keyup", function (evt) {
@@ -486,9 +518,14 @@
     // Blocker collisions (Level 2)
     for (var b = 0; b < blockers.length; b++) {
       var fixed = resolveCircleRect(drone.x, drone.y, drone.r, blockers[b]);
+      if (fixed.x !== drone.x) drone.vx = 0;
+      if (fixed.y !== drone.y) drone.vy = 0;
       drone.x = fixed.x;
       drone.y = fixed.y;
     }
+
+    // Detect which landing pad the drone is currently over
+    activePad = detectActivePad();
 
     // Station pulses
     for (var i = 0; i < stations.length; i++) {
@@ -677,20 +714,28 @@
     }
   }
 
-  function drawLandingPad(x, y, w, h, color, name) {
+  function drawLandingPad(x, y, w, h, color, name, isHighlighted) {
     ctx.save();
     ctx.translate(x, y);
 
+    if (isHighlighted) {
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.16;
+      roundRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 10);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
     // Pad surface
-    ctx.fillStyle = "rgba(18, 30, 48, 0.85)";
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
+    ctx.fillStyle = isHighlighted ? "rgba(32, 52, 82, 0.94)" : "rgba(18, 30, 48, 0.85)";
+    ctx.strokeStyle = isHighlighted ? "#ffffff" : color;
+    ctx.lineWidth = isHighlighted ? 3 : 2;
     roundRect(-w / 2, -h / 2, w, h, 8);
     ctx.fill();
     ctx.stroke();
 
     // Inner dashed landing guide
-    ctx.strokeStyle = "rgba(234, 242, 253, 0.16)";
+    ctx.strokeStyle = isHighlighted ? color : "rgba(234, 242, 253, 0.16)";
     ctx.lineWidth = 1.5;
     ctx.setLineDash([6, 6]);
     roundRect(-w / 2 + 7, -h / 2 + 7, w - 14, h - 14, 5);
@@ -699,16 +744,17 @@
 
     // Nameplate above pad
     ctx.textAlign = "center";
-    ctx.fillStyle = color;
+    ctx.fillStyle = isHighlighted ? "#ffffff" : color;
     ctx.font = "bold 11px 'Segoe UI', sans-serif";
-    ctx.fillText(name, 0, -h / 2 - 7);
+    ctx.fillText(name + (isHighlighted ? " ★" : ""), 0, -h / 2 - 7);
     ctx.restore();
   }
 
   function drawDepot() {
     var near = gameState === STATE.PLAYING && isNearDepot();
+    var overDepot = gameState === STATE.PLAYING && activePad === "depot";
 
-    drawLandingPad(depot.x, depot.y, depot.padW || PAD_W, depot.padH || PAD_H, COLORS.depot, depot.name || "DEPOT");
+    drawLandingPad(depot.x, depot.y, depot.padW || PAD_W, depot.padH || PAD_H, COLORS.depot, depot.name || "DEPOT", overDepot);
 
     ctx.save();
     ctx.translate(depot.x, depot.y);
@@ -751,7 +797,7 @@
       var pw = st.padW || PAD_W;
       var ph = st.padH || PAD_H;
 
-      drawLandingPad(st.x, st.y, pw, ph, met ? meta.color : COLORS.danger, st.name);
+      drawLandingPad(st.x, st.y, pw, ph, met ? meta.color : COLORS.danger, st.name, activePad === st.id);
 
       ctx.save();
       ctx.translate(st.x, st.y);
@@ -1116,6 +1162,46 @@
     ctx.closePath();
   }
 
+  function drawHitboxes() {
+    if (!showHitboxes) return;
+    ctx.save();
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+
+    // Depot pad hitbox
+    var dr = getPadRect(depot);
+    ctx.strokeStyle = activePad === "depot" ? "#00ffaa" : "#7ea8ff";
+    ctx.strokeRect(dr.x, dr.y, dr.w, dr.h);
+
+    // Station pad hitboxes
+    for (var i = 0; i < stations.length; i++) {
+      var sr = getPadRect(stations[i]);
+      ctx.strokeStyle = activePad === stations[i].id ? "#00ffaa" : "#f7c948";
+      ctx.strokeRect(sr.x, sr.y, sr.w, sr.h);
+    }
+
+    // Blocker hitboxes
+    ctx.strokeStyle = "#ff5c72";
+    for (var b = 0; b < blockers.length; b++) {
+      var bl = blockers[b];
+      ctx.strokeRect(bl.x, bl.y, bl.w, bl.h);
+    }
+
+    // Drone circular hitbox
+    ctx.strokeStyle = "#00ffaa";
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(drone.x, drone.y, drone.r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Label
+    ctx.fillStyle = "#00ffaa";
+    ctx.font = "bold 11px 'Segoe UI', sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("HITBOXES ON (H)  •  PAD: " + (activePad ? activePad.toUpperCase() : "NONE"), 20, H - 14);
+    ctx.restore();
+  }
+
   function render() {
     if (gameState === STATE.MENU) {
       drawMenu();
@@ -1127,6 +1213,7 @@
     drawDepot();
     drawStations();
     drawDrone();
+    drawHitboxes();
     drawParticles();
     drawHUD();
 
