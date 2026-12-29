@@ -360,6 +360,19 @@
     return null;
   }
 
+  var FULL_BONUSES = {
+    hospital: 50,
+    factory: 40,
+    farm: 30,
+    shelter: 30
+  };
+
+  function getStarsForScore(pts) {
+    if (pts >= 200) return 3;
+    if (pts >= 180) return 2;
+    return 1;
+  }
+
   function tryDeliverCrate(type) {
     var st = findStationById(activePad);
     if (!st) return;
@@ -374,13 +387,23 @@
       return;
     }
 
-    // Deliver one crate (permanent, cannot be undone)
+    var wasFull = isStationFull(st);
+
+    // Deliver one crate (permanent, cannot be undone): 10 points per crate
     drone.cargo.splice(cargoIdx, 1);
     st.have[type] += 1;
     st.pulse = 1;
-    score += st.have[type] <= st.min[type] ? 100 : 40;
-    spawnBurst(st.x, st.y, RESOURCE_META[type].color, 12);
-    spawnText(st.x, st.y - 52, "+1 " + type.toUpperCase(), RESOURCE_META[type].color);
+    score += 10;
+
+    if (!wasFull && isStationFull(st)) {
+      var bonus = FULL_BONUSES[st.kind] || 30;
+      score += bonus;
+      spawnBurst(st.x, st.y, COLORS.energy, 18);
+      spawnText(st.x, st.y - 52, st.name + " FULL! +" + bonus + " BONUS", COLORS.energy);
+    } else {
+      spawnBurst(st.x, st.y, RESOURCE_META[type].color, 12);
+      spawnText(st.x, st.y - 52, "+1 " + type.toUpperCase() + " (+10)", RESOURCE_META[type].color);
+    }
   }
 
   function handleResourceKey(type) {
@@ -1285,21 +1308,33 @@
     ctx.textAlign = "center";
     ctx.fillStyle = isWin ? COLORS.food : COLORS.danger;
     ctx.font = "bold 36px 'Segoe UI', sans-serif";
-    ctx.fillText(isWin ? "LEVEL COMPLETE!" : "TIME'S UP — OUTPOST FAILED", W / 2, 198);
+    ctx.fillText(isWin ? "LEVEL COMPLETE!" : "LEVEL FAILED", W / 2, 186);
 
-    ctx.fillStyle = COLORS.text;
-    ctx.font = "bold 18px 'Segoe UI', sans-serif";
-    ctx.fillText("SCORE: " + score, W / 2, 240);
+    if (isWin) {
+      var stars = getStarsForScore(score);
+      ctx.font = "bold 34px 'Segoe UI', sans-serif";
+      for (var s = 0; s < 3; s++) {
+        ctx.fillStyle = s < stars ? COLORS.energy : "rgba(149, 170, 197, 0.32)";
+        ctx.fillText("★", W / 2 + (s - 1) * 44, 224);
+      }
+      ctx.fillStyle = COLORS.text;
+      ctx.font = "bold 17px 'Segoe UI', sans-serif";
+      ctx.fillText("SCORE: " + score + "  (" + stars + "/3 STARS)", W / 2, 250);
+    } else {
+      ctx.fillStyle = COLORS.text;
+      ctx.font = "bold 18px 'Segoe UI', sans-serif";
+      ctx.fillText("SCORE: " + score, W / 2, 232);
+    }
 
     ctx.fillStyle = COLORS.muted;
-    ctx.font = "14px 'Segoe UI', sans-serif";
+    ctx.font = "13px 'Segoe UI', sans-serif";
     ctx.fillText(
       endReason || (isWin ? "All stations reached their minimum survival need." : "Not all stations reached their minimum."),
       W / 2,
-      264
+      274
     );
-    ctx.font = "12px 'Segoe UI', sans-serif";
-    ctx.fillText("Press R to restart this level.", W / 2, 286);
+    ctx.font = "11px 'Segoe UI', sans-serif";
+    ctx.fillText("Stars: Win = 1  •  180 pts = 2  •  200 pts = 3   |   Press R to restart", W / 2, 294);
 
     if (isWin && currentLevelIndex === 0) {
       drawButton(buttons.nextLevel, buttons.nextLevel.label, COLORS.food, 15);
