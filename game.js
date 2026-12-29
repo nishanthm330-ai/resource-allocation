@@ -49,11 +49,26 @@
       timed: false,
       timeLimit: 0,
       depot: { name: "DEPOT", x: 480, y: 460, padW: PAD_W, padH: PAD_H },
-      depotStock: { energy: 4, water: 4, food: 4 },
+      depotStock: { energy: 6, water: 6, food: 4 },
       stations: [
-        { id: "hospital", kind: "hospital", name: "HOSPITAL", type: "energy", x: 160, y: 170, padW: PAD_W, padH: PAD_H, r: 36, have: 0, min: 3, max: 5 },
-        { id: "farm", kind: "farm", name: "FARM", type: "water", x: 480, y: 150, padW: PAD_W, padH: PAD_H, r: 36, have: 0, min: 3, max: 5 },
-        { id: "factory", kind: "factory", name: "FACTORY", type: "food", x: 800, y: 170, padW: PAD_W, padH: PAD_H, r: 36, have: 0, min: 3, max: 5 }
+        {
+          id: "hospital", kind: "hospital", name: "HOSPITAL",
+          x: 160, y: 170, padW: PAD_W, padH: PAD_H, r: 36,
+          min: { energy: 2, water: 1, food: 1 },
+          max: { energy: 3, water: 3, food: 1 }
+        },
+        {
+          id: "farm", kind: "farm", name: "FARM",
+          x: 480, y: 150, padW: PAD_W, padH: PAD_H, r: 36,
+          min: { energy: 1, water: 2, food: 0 },
+          max: { energy: 2, water: 4, food: 1 }
+        },
+        {
+          id: "factory", kind: "factory", name: "FACTORY",
+          x: 800, y: 170, padW: PAD_W, padH: PAD_H, r: 36,
+          min: { energy: 2, water: 1, food: 1 },
+          max: { energy: 4, water: 2, food: 2 }
+        }
       ],
       blockers: []
     },
@@ -64,12 +79,32 @@
       timed: true,
       timeLimit: 90,
       depot: { name: "DEPOT", x: 480, y: 460, padW: PAD_W, padH: PAD_H },
-      depotStock: { energy: 6, water: 4, food: 4 },
+      depotStock: { energy: 7, water: 6, food: 5 },
       stations: [
-        { id: "hospital", kind: "hospital", name: "HOSPITAL", type: "energy", x: 155, y: 155, padW: PAD_W, padH: PAD_H, r: 36, have: 0, min: 2, max: 5 },
-        { id: "factory", kind: "factory", name: "FACTORY", type: "energy", x: 155, y: 355, padW: PAD_W, padH: PAD_H, r: 36, have: 0, min: 3, max: 6 },
-        { id: "farm", kind: "farm", name: "FARM", type: "water", x: 805, y: 155, padW: PAD_W, padH: PAD_H, r: 36, have: 0, min: 3, max: 6 },
-        { id: "shelter", kind: "shelter", name: "SHELTER", type: "food", x: 805, y: 355, padW: PAD_W, padH: PAD_H, r: 36, have: 0, min: 3, max: 6 }
+        {
+          id: "hospital", kind: "hospital", name: "HOSPITAL",
+          x: 155, y: 155, padW: PAD_W, padH: PAD_H, r: 36,
+          min: { energy: 2, water: 1, food: 1 },
+          max: { energy: 3, water: 3, food: 2 }
+        },
+        {
+          id: "factory", kind: "factory", name: "FACTORY",
+          x: 155, y: 355, padW: PAD_W, padH: PAD_H, r: 36,
+          min: { energy: 2, water: 1, food: 1 },
+          max: { energy: 4, water: 2, food: 2 }
+        },
+        {
+          id: "farm", kind: "farm", name: "FARM",
+          x: 805, y: 155, padW: PAD_W, padH: PAD_H, r: 36,
+          min: { energy: 1, water: 2, food: 0 },
+          max: { energy: 2, water: 4, food: 1 }
+        },
+        {
+          id: "shelter", kind: "shelter", name: "SHELTER",
+          x: 805, y: 355, padW: PAD_W, padH: PAD_H, r: 36,
+          min: { energy: 1, water: 1, food: 2 },
+          max: { energy: 2, water: 2, food: 3 }
+        }
       ],
       blockers: [
         { x: 295, y: 150, w: 34, h: 175 },
@@ -135,15 +170,14 @@
         id: s.id,
         kind: s.kind,
         name: s.name,
-        type: s.type,
         x: s.x,
         y: s.y,
         padW: s.padW,
         padH: s.padH,
         r: s.r,
-        have: s.have,
-        min: s.min,
-        max: s.max,
+        have: { energy: 0, water: 0, food: 0 },
+        min: { energy: s.min.energy, water: s.min.water, food: s.min.food },
+        max: { energy: s.max.energy, water: s.max.water, food: s.max.food },
         pulse: 0
       });
     }
@@ -257,20 +291,25 @@
     }
   }
 
+  function isStationMinMet(st) {
+    return st.have.energy >= st.min.energy &&
+      st.have.water >= st.min.water &&
+      st.have.food >= st.min.food;
+  }
+
   function checkDeliveries() {
     for (var i = 0; i < stations.length; i++) {
       var st = stations[i];
-      var dx = drone.x - st.x;
-      var dy = drone.y - st.y;
-      if (Math.sqrt(dx * dx + dy * dy) <= st.r + drone.r + 12) {
+      if (circleIntersectsRect(drone.x, drone.y, drone.r, getPadRect(st))) {
         for (var c = drone.cargo.length - 1; c >= 0; c--) {
-          if (drone.cargo[c] === st.type && st.have < st.max) {
+          var type = drone.cargo[c];
+          if (st.have[type] < st.max[type]) {
             drone.cargo.splice(c, 1);
-            st.have += 1;
+            st.have[type] += 1;
             st.pulse = 1;
-            score += st.have <= st.min ? 100 : 40;
-            spawnBurst(st.x, st.y, RESOURCE_META[st.type].color, 12);
-            spawnText(st.x, st.y - 50, "DELIVERED " + st.type.toUpperCase(), RESOURCE_META[st.type].color);
+            score += st.have[type] <= st.min[type] ? 100 : 40;
+            spawnBurst(st.x, st.y, RESOURCE_META[type].color, 12);
+            spawnText(st.x, st.y - 52, "+1 " + type.toUpperCase(), RESOURCE_META[type].color);
           }
         }
       }
@@ -279,7 +318,7 @@
 
   function checkWinCondition() {
     for (var i = 0; i < stations.length; i++) {
-      if (stations[i].have < stations[i].min) return false;
+      if (!isStationMinMet(stations[i])) return false;
     }
     return true;
   }
@@ -792,18 +831,18 @@
   function drawStations() {
     for (var i = 0; i < stations.length; i++) {
       var st = stations[i];
-      var meta = RESOURCE_META[st.type];
-      var met = st.have >= st.min;
+      var met = isStationMinMet(st);
+      var accent = met ? COLORS.food : COLORS.depot;
       var pw = st.padW || PAD_W;
       var ph = st.padH || PAD_H;
 
-      drawLandingPad(st.x, st.y, pw, ph, met ? meta.color : COLORS.danger, st.name, activePad === st.id);
+      drawLandingPad(st.x, st.y, pw, ph, met ? COLORS.food : COLORS.danger, st.name, activePad === st.id);
 
       ctx.save();
       ctx.translate(st.x, st.y);
 
       if (st.pulse > 0) {
-        ctx.strokeStyle = meta.color;
+        ctx.strokeStyle = accent;
         ctx.globalAlpha = st.pulse * 0.7;
         ctx.lineWidth = 3;
         roundRect(-pw / 2 - 4, -ph / 2 - 4, pw + 8, ph + 8, 10);
@@ -811,40 +850,21 @@
         ctx.globalAlpha = 1;
       }
 
-      drawStationIcon(st.kind, meta.color);
+      drawStationIcon(st.kind, accent);
 
       ctx.textAlign = "center";
-      ctx.fillStyle = COLORS.text;
-      ctx.font = "bold 16px 'Segoe UI', sans-serif";
-      ctx.fillText(st.have + "/" + st.min, 0, 16);
+      ctx.font = "bold 10px 'Segoe UI', sans-serif";
+      ctx.fillStyle = st.have.energy >= st.min.energy ? COLORS.energy : COLORS.danger;
+      ctx.fillText("E " + st.have.energy + "/" + st.min.energy, -36, 18);
+      ctx.fillStyle = st.have.water >= st.min.water ? COLORS.water : COLORS.danger;
+      ctx.fillText("W " + st.have.water + "/" + st.min.water, 0, 18);
+      ctx.fillStyle = st.have.food >= st.min.food ? COLORS.food : COLORS.danger;
+      ctx.fillText("F " + st.have.food + "/" + st.min.food, 36, 18);
 
       ctx.fillStyle = met ? COLORS.food : COLORS.muted;
       ctx.font = "bold 9px 'Segoe UI', sans-serif";
-      ctx.fillText(met ? "MIN MET" : "MAX " + st.max, 0, 30);
+      ctx.fillText(met ? "MINIMUMS MET" : "MAX " + st.max.energy + "/" + st.max.water + "/" + st.max.food, 0, 34);
       ctx.restore();
-
-      // Capacity bar below landing pad (shows min threshold vs full capacity)
-      var bx = st.x - 52;
-      var by = st.y + ph / 2 + 8;
-      var bw = 104;
-      var bh = 8;
-      ctx.fillStyle = "#0b121e";
-      roundRect(bx, by, bw, bh, 4);
-      ctx.fill();
-
-      var fillW = (st.have / st.max) * bw;
-      if (fillW > 0) {
-        ctx.fillStyle = meta.color;
-        roundRect(bx, by, fillW, bh, 4);
-        ctx.fill();
-      }
-      var minX = bx + (st.min / st.max) * bw;
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(minX, by - 2);
-      ctx.lineTo(minX, by + bh + 2);
-      ctx.stroke();
     }
   }
 
@@ -919,11 +939,11 @@
     ctx.fill();
     ctx.stroke();
 
-    // Cargo crate sprites on drone
+    // Cargo crate sprites carried visibly under the drone
     for (var i = 0; i < drone.cargo.length; i++) {
       var type = drone.cargo[i];
-      var ox = (i - (drone.cargo.length - 1) / 2) * 10;
-      drawCrateSprite(ox, 0, 9, type);
+      var ox = (i - (drone.cargo.length - 1) / 2) * 14;
+      drawCrateSprite(ox, 20, 12, type);
     }
 
     ctx.restore();
